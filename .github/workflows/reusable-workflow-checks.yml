@@ -111,14 +111,14 @@ jobs:
       - name: Run zizmor
         id: zizmor
         if: needs.detect-ghas.outputs.ghas-available == 'true'
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: ${{ env.ZIZMOR_VERSION }}
 
       # Without Advanced Security, zizmor runs in plain mode, where its own nonzero exit on a finding fails the job.
       - name: Run zizmor without Advanced Security
         if: needs.detect-ghas.outputs.ghas-available == 'false'
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: ${{ env.ZIZMOR_VERSION }}
           advanced-security: false
