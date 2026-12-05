@@ -121,6 +121,75 @@ final class PhpunitWorkflowTest extends TestCase {
 		self::assertSame( \array_diff_key( self::step( $phpunit, "Resolve the site's PHP" ), array( 'if' => true ) ), self::step( $e2e, "Resolve the site's PHP" ) );
 	}
 
+	public static function provide_wp_env_starts(): array {
+		return array(
+			'plain'                        => array( '', '', 'false', array(), 'start', array() ),
+			'xdebug'                       => array( '', 'coverage', 'false', array(), 'start --xdebug=coverage', array() ),
+			'multisite-without-override'   => array( '', '', 'true', array(), 'start', array( '.wp-env.override.json' => array( 'multisite' => true ) ) ),
+			'multisite-beside-an-override' => array(
+				'',
+				'',
+				'true',
+				array( '.wp-env.override.json' => '{"port": 8890}' ),
+				'start',
+				array(
+					'.wp-env.override.json' => array(
+						'port'      => 8890,
+						'multisite' => true,
+					),
+				),
+			),
+			'multisite-for-a-named-config' => array( '.wp-env.tests.json', '', 'true', array(), 'start --config .wp-env.tests.json', array( '.wp-env.tests.override.json' => array( 'multisite' => true ) ) ),
+		);
+	}
+
+	#[DataProvider( 'provide_wp_env_starts' )]
+	public function test_wp_env_starts_with_the_requested_xdebug_mode_and_network( string $config_file, string $xdebug, string $multisite, array $files, string $expected_arguments, array $overrides ): void {
+		$this->write_project( $files );
+		$this->write_executable( 'project/node_modules/.bin/wp-env', "#!/usr/bin/env bash\necho \"\$*\" > wp-env-arguments\n" );
+
+		$result = $this->run_step(
+			'reusable-phpunit.yml',
+			'phpunit',
+			'Start wp-env',
+			array(
+				'WP_ENV_CONFIG_FILE' => $config_file,
+				'WP_ENV_XDEBUG'      => $xdebug,
+				'WP_ENV_MULTISITE'   => $multisite,
+			)
+		);
+
+		self::assertSame( 0, $result['status'], $result['output'] );
+		self::assertSame( "$expected_arguments\n", \file_get_contents( $this->work_dir . '/project/wp-env-arguments' ) );
+		foreach ( $overrides as $file => $override ) {
+			self::assertSame( $override, \json_decode( (string) \file_get_contents( $this->work_dir . "/project/$file" ), true ) );
+		}
+	}
+
+	public static function provide_node_versions(): array {
+		return array(
+			'engines'                  => array( '{"engines": {"node": ">=26"}}', 0 ),
+			'volta-node'               => array( '{"volta": {"node": "26.0.0"}}', 0 ),
+			'volta-extends'            => array( '{"volta": {"extends": "../package.json"}}', 0 ),
+			'dev-engines-object'       => array( '{"devEngines": {"runtime": {"name": "node", "version": ">=26"}}}', 0 ),
+			'dev-engines-array'        => array( '{"devEngines": {"runtime": [{"name": "bun"}, {"name": "Node", "version": "26"}]}}', 0 ),
+			'dev-engines-without-node' => array( '{"devEngines": {"runtime": {"name": "bun", "version": "1"}}}', 1 ),
+			'none'                     => array( '{}', 1 ),
+		);
+	}
+
+	#[DataProvider( 'provide_node_versions' )]
+	public function test_package_json_must_declare_a_node_version( string $manifest, int $expected_status ): void {
+		$this->write_project( array( 'package.json' => $manifest ) );
+
+		$result = $this->run_step( 'reusable-phpunit.yml', 'phpunit', 'Require a Node version in package.json', array() );
+
+		self::assertSame( $expected_status, $result['status'], $result['output'] );
+		if ( 1 === $expected_status ) {
+			self::assertMatchesRegularExpression( '/^::error::package\.json declares no Node version/m', $result['output'] );
+		}
+	}
+
 	public static function provide_copied_steps(): array {
 		return array(
 			'node-version' => array(

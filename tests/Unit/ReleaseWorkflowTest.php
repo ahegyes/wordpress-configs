@@ -757,16 +757,18 @@ final class ReleaseWorkflowTest extends TestCase {
 	 */
 	public static function provide_archived_main_files(): array {
 		return array(
-			'main-file-shipped' => array( 'main.php', 0 ),
-			'main-file-missing' => array( 'other.php', 1 ),
+			'main-file-shipped'     => array( array( 'main.php' ), 'false', 0 ),
+			'main-file-missing'     => array( array( 'other.php' ), 'false', 1 ),
+			'wp-org-with-readme'    => array( array( 'main.php', 'readme.txt' ), 'true', 0 ),
+			'wp-org-without-readme' => array( array( 'main.php' ), 'true', 1 ),
 		);
 	}
 
 	#[DataProvider( 'provide_archived_main_files' )]
-	public function test_the_archive_must_ship_the_main_plugin_file( string $archived, int $expected_status ): void {
-		$this->write_archive( array( $archived ) );
+	public function test_the_archive_must_ship_the_main_plugin_file_and_a_wp_org_readme( array $archived, string $wp_org, int $expected_status ): void {
+		$this->write_archive( $archived );
 
-		$result = $this->run_build_step( 'Assert the archive holds the required files', array( 'WP_ORG' => 'false' ) );
+		$result = $this->run_build_step( 'Assert the archive holds the required files', array( 'WP_ORG' => $wp_org ) );
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 	}
@@ -774,7 +776,7 @@ final class ReleaseWorkflowTest extends TestCase {
 	public function test_the_release_tools_install_from_the_lock_in_the_plugin_s_configs(): void {
 		$this->write_project(
 			array(
-				'vendor/ahegyes/wordpress-configs/php/release/composer.json' => '{"require": {"wp-cli/wp-cli": "^2.12"}}',
+				'vendor/ahegyes/wordpress-configs/php/release/composer.json' => '{"require": {"wp-cli/wp-cli": "^3.0"}}',
 				'vendor/ahegyes/wordpress-configs/php/release/composer.lock' => '{"packages": []}',
 			)
 		);
@@ -921,15 +923,20 @@ final class ReleaseWorkflowTest extends TestCase {
 	/**
 	 * @return array<string, array{string, int}>
 	 */
-	public static function provide_expected_versions(): array {
+	public static function provide_activations(): array {
 		return array(
-			'built-version-is-active'   => array( '1.2.3', 0 ),
-			'another-version-is-active' => array( '9.9.9', 1 ),
+			'built-version-is-active'     => array( array(), 'false', '1.2.3', 0, 'Active plugin version: 1.2.3 (expected 1.2.3)' ),
+			'another-version-is-active'   => array( array(), 'false', '9.9.9', 1, 'Active plugin version: 1.2.3 (expected 9.9.9)' ),
+			'source-with-composer-json'   => array( array( 'composer.json' ), 'false', '1.2.3', 1, 'serving the source tree' ),
+			'source-with-tests'           => array( array( 'tests/ExampleTest.php' ), 'false', '1.2.3', 1, 'serving the source tree' ),
+			'scoped-without-its-autoload' => array( array(), 'true', '1.2.3', 1, '' ),
+			'scoped-with-its-autoload'    => array( array( 'vendor-prefixed/scoper-autoload.php' ), 'true', '1.2.3', 0, 'Active plugin version: 1.2.3 (expected 1.2.3)' ),
 		);
 	}
 
-	#[DataProvider( 'provide_expected_versions' )]
-	public function test_the_active_plugin_must_carry_the_built_version( string $expected_version, int $expected_status ): void {
+	#[DataProvider( 'provide_activations' )]
+	public function test_only_the_built_artifact_at_the_built_version_activates( array $mounted, string $requires_scoped, string $expected_version, int $expected_status, string $named ): void {
+		$this->write_project( \array_fill_keys( \array_map( static fn ( string $file ): string => "wp-content/plugins/acme-plugin/$file", $mounted ), '' ) );
 		// Like wp-env's own `run`, the stub consumes the first `--` and appends the arguments after it to the command.
 		$this->write_executable( 'project/node_modules/.bin/wp-env', "#!/usr/bin/env bash\nuntil [ \"\$1\" = run ]; do shift; done\nshift 2\ncommand=()\nfor argument in \"\$@\"; do\n\tif [ -z \"\$dashed\" ] && [ \"\$argument\" = -- ]; then dashed=1; continue; fi\n\tcommand+=( \"\$argument\" )\ndone\nexec \"\${command[@]}\"\n" );
 		$this->write_executable( 'bin/wp', "#!/usr/bin/env bash\ncase \"\$*\" in\n\t'plugin activate acme-plugin') ;;\n\t'plugin get acme-plugin --field=version') echo 1.2.3 ;;\n\t*) echo \"Error: The '\$3' plugin could not be found.\" >&2; exit 1 ;;\nesac\n" );
@@ -941,13 +948,13 @@ final class ReleaseWorkflowTest extends TestCase {
 			array(
 				'PLUGIN_SLUG'        => 'acme-plugin',
 				'WP_ENV_CONFIG_FILE' => '.wp-env.tests.json',
-				'REQUIRES_SCOPED'    => 'false',
+				'REQUIRES_SCOPED'    => $requires_scoped,
 				'VERSION'            => $expected_version,
 			)
 		);
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
-		self::assertStringContainsString( "Active plugin version: 1.2.3 (expected $expected_version)", $result['output'] );
+		self::assertStringContainsString( $named, $result['output'] );
 	}
 
 	/**
