@@ -27,20 +27,20 @@
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {
-		"@playwright/test": ">=1.65.1",
-		"@wordpress/eslint-plugin": ">=28.2.0",
-		"@wordpress/scripts": ">=37.2.0",
-		"@wordpress/stylelint-config": ">=27.2.0",
+		"@playwright/test": ">=1.65.2",
+		"@wordpress/eslint-plugin": ">=29.0.0",
+		"@wordpress/scripts": ">=37.3.0",
+		"@wordpress/stylelint-config": ">=27.3.0",
 		"typescript": "^6.0.3"
 	},
 	"dependencies": {
 		"prettier": "npm:wp-prettier@^3.0.3"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.65.1",
-		"@wordpress/eslint-plugin": "^28.2.0",
-		"@wordpress/scripts": "^37.2.0",
-		"@wordpress/stylelint-config": "^27.2.0",
+		"@playwright/test": "^1.65.2",
+		"@wordpress/eslint-plugin": "^29.0.0",
+		"@wordpress/scripts": "^37.3.0",
+		"@wordpress/stylelint-config": "^27.3.0",
 		"typescript": "^6.0.3"
 	},
 	"scripts": {
