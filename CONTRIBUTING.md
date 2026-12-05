@@ -17,11 +17,11 @@ actionlint
 zizmor --config .github/zizmor.yml .github/
 ```
 
-`composer quality-check` validates the manifest strictly, then runs both PHPCS profiles, PHPStan and the unit suite. CI also runs smokes with no local command, such as Plugin Check, the older-PHP syntax lane and CodeQL; [tests/README.md](tests/README.md) describes the test tiers.
+CI also runs checks with no local command; [tests/README.md](tests/README.md) describes the test tiers.
 
 ## Reusable workflows are public API
 
-A minor release may add an input only when it is optional and its default keeps the current behavior, and may move a default that follows a new PHP or WordPress release. Renaming, removing or re-typing an input, or changing another default in a way callers can see, ships in the next major as a coordinated migration: release the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
+A change [the README's contract](README.md#contract-and-versioning) reserves for a major ships as a coordinated migration: release the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
 
 Give every input a `description:` that states what it does and the values it accepts; it is the input's only documentation. [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
 
