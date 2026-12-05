@@ -56,7 +56,7 @@ Two profiles share `php/quality-assurance/phpcs.base.dist.xml`, which runs the f
 | Profile | File | Lints |
 | --- | --- | --- |
 | Production | `php/quality-assurance/phpcs.dist.xml` | Everything except `tests/` |
-| Tests | `php/quality-assurance/phpcs.tests.dist.xml` | `tests/`, without the docblock and WordPress-runtime sniffs |
+| Tests | `php/quality-assurance/phpcs.tests.dist.xml` | `tests/`, without the docblock sniffs and with relaxations for test code |
 
 The production profile also requires `@return` on every named function and method docblock, `@return void` included, which WordPress-Docs leaves optional; constructors, destructors and docblocks that open with `{@inheritDoc}` need none.
 
@@ -172,11 +172,11 @@ return ( require __DIR__ . '/vendor/ahegyes/wordpress-configs/php/php-scoper/sco
 
 `postAutoloadDump` scopes only in development mode, so a production install keeps the scoped output it ships; `composer dump-autoload` scopes again by hand.
 
-[The scoping contract](docs/scoping.md) gives the packages a run scopes, what it prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings and per-package recipes.
+[The scoping contract](docs/scoping.md) gives the packages a run scopes, what it prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings, and the per-package recipes the run applies.
 
 ## Node baselines
 
-`node/` holds one baseline per tool, which a project extends and overrides. The package declares the tools behind them as `>=` peer dependencies, floored at the versions it is tested against: `@wordpress/scripts`, `@wordpress/eslint-plugin`, `@wordpress/stylelint-config`, `@playwright/test` and `typescript`, whose defaults `node/tsconfig.base.json` builds on. `typescript` stays below 7, because typescript-eslint, which the ESLint base loads, refuses TypeScript 7.
+`node/` holds one baseline per tool, which a project extends and overrides. The package declares the tools behind them as peer dependencies, floored at the versions it is tested against: `@wordpress/scripts`, `@wordpress/eslint-plugin`, `@wordpress/stylelint-config`, `@playwright/test` and `typescript`, whose defaults `node/tsconfig.base.json` builds on. `typescript` stays below 7, because typescript-eslint, which the ESLint base loads, refuses TypeScript 7.
 
 The package depends on `prettier` as an alias of `wp-prettier`, so a consumer's `wp-scripts format` runs WordPress's fork of Prettier.
 

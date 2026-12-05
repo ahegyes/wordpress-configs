@@ -4,7 +4,7 @@ The tests prove that the shared configs, the scoping pipeline and the reusable w
 
 ## Tiers
 
-- **Unit** (`tests/Unit/`, `composer test`). PHPUnit tests that run PHPCS, PHPStan, php-scoper and workflow step scripts on fixtures copied to a temporary directory. A workflow-step test finds its step by job and `name` and runs the step's script with `bash -e`, as GitHub Actions does for a step that names no shell, so renaming a tested step breaks its test; the network and external commands the step calls are recording stand-ins the test writes, on `PATH` or in the project's `node_modules/.bin/`, and the suite's only doubles. The steps run with the `bash` on `PATH`, which must be 4.4 or newer, and most call `jq`, as on GitHub's Ubuntu runners. The dompdf render test is in the `slow` group.
+- **Unit** (`tests/Unit/`, `composer test`). PHPUnit tests that run PHPCS, PHPStan, php-scoper and workflow step scripts on fixtures. A workflow-step test finds its step by job and `name` and runs the step's script with `bash -e`, as GitHub Actions does for a step that names no shell, so renaming a tested step breaks its test; the network and external commands the step calls are recording stand-ins the test writes, on `PATH` or in the project's `node_modules/.bin/`, and the suite's only doubles. The steps run with the `bash` on `PATH`, which must be 4.4 or newer, and some call `jq`, as on GitHub's Ubuntu runners. The dompdf render test is in the `slow` group.
 - **CI smokes** (`.github/workflows/quality.yml`). Checks that run a shared config as a consumer would:
   - `npm run lint:config` loads each Node baseline against the installed toolchain through `Fixtures/node-config/smoke.mjs`;
   - the syntax lane for files that must parse on an older PHP, and Plugin Check, run on `Fixtures/build-fixture/`;
@@ -17,7 +17,7 @@ Mutation testing is opt-in, with no gate or floor: `composer test:unit:mutation`
 
 ## Not covered here
 
-`reusable-playwright-e2e.yml` and `reusable-release.yml` need a plugin to act on, so CI checks them only with actionlint and zizmor, and the unit tests run the release's assertion steps and the Playwright version step; a full run of either happens first in a consumer's CI. `reusable-phpunit.yml`'s wp-env branch runs in no job here either: every consumer's Integration lane runs it, and a pull request that moves a consumer's pin catches a break.
+`reusable-playwright-e2e.yml` and `reusable-release.yml` need a plugin to act on, so CI checks them only statically, and the unit tests run single steps of each; a full run of either happens first in a consumer's CI. `reusable-phpunit.yml`'s wp-env branch runs in no job here either: every consumer's Integration lane runs it, and a pull request that moves a consumer's pin catches a break.
 
 ## Fixtures
 
@@ -31,6 +31,6 @@ Mutation testing is opt-in, with no gate or floor: `composer test:unit:mutation`
 | `node-config/` | `npm run lint:config`: the smoke harness and its probe inputs. |
 | `phpstan/` | `PhpstanConfigTest`: a level 10 probe, a project with nested vendor directories and a `@global` probe. |
 | `plugin-stub/` | `PhpcsProfilesTest`: a minimal plugin that the production profile passes. |
-| `scoping-project/` | `ScopePhpDependenciesTest`: a project with path-repository packages, stubs and a `scoper.inc.php`. |
+| `scoping-project/` | `ScopePhpDependenciesTest`: a project with local packages, stubs and a `scoper.inc.php`. |
 
 Inline test data is preferred for small, scenario-specific inputs; a fixture directory holds data that is multi-line, real tool output, or shared by several tests.

@@ -1,6 +1,6 @@
 # Dependency scoping
 
-This document is the contract of the scoping pipeline that `php/php-scoper/scoper-base.inc.php` and `php/composer/ScopePhpDependencies.php` run: the packages a project names, what a scope run prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings and per-package recipes. [The README](../README.md#dependency-scoping) shows how a project installs it.
+This document is the contract of the scoping pipeline that `php/php-scoper/scoper-base.inc.php` and `php/composer/ScopePhpDependencies.php` run: the packages a project names, what a scope run prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings, and the per-package recipes the run applies. [The README](../README.md#dependency-scoping) shows how a project installs it.
 
 ## Packages to scope
 
@@ -10,7 +10,7 @@ A name is a package name or an `fnmatch()` pattern, such as `'your-vendor/your-l
 
 A scope run:
 
-- scopes every file of each scoped package, outside its `tests/` and `Tests/` directories at any depth, into `vendor-prefixed.tmp/` and, once php-scoper succeeds, moves it to `vendor-prefixed/<vendor>/<package>/` in place of the previous build, refusing a `vendor-prefixed/` that is a symbolic link, so a run php-scoper fails keeps the previous build;
+- scopes every file of each scoped package, outside its `tests/`, `Tests/` and version-control directories and its dot files, at any depth, into `vendor-prefixed.tmp/` and, once php-scoper succeeds, moves it to `vendor-prefixed/<vendor>/<package>/` in place of the previous build, refusing a `vendor-prefixed/` that is a symbolic link, so a run php-scoper fails keeps the previous build;
 - leaves global the WordPress symbols of `sniccowp/php-scoper-wordpress-excludes`, Action Scheduler (`as_*` and `ActionScheduler*`), every symbol of the stubs files the project or a scoped package declares under `extra.scoping-stubs`, and their namespaces, as well as the global constants the scoped packages declare;
 - prefixes the strings that start with a scoped package's own namespace, which libraries use to build class names, unless they name a namespace the run leaves global or a symbol in one;
 - applies the recipe of each scoped package that has one in `php/php-scoper/recipes/<vendor>/<package>.inc.php`;
@@ -22,7 +22,7 @@ A scope run:
 
 The run also fails when `extra.scoping-prefix` is missing or empty, when a name matches no installed package, when a scoped package requires one that is not installed, when a declared stubs file is missing, when a scoped file, a declared stubs file or a dropped package's file does not parse, when a scoped package declares a text domain and the project declares none, when a declared text domain survives outside a string literal of its own, and when a recipe's target is gone.
 
-A package that reaches a dependency only through a metapackage includes its `files` entries before that dependency's, because the autoloader orders them by each package's direct `require`.
+A package that reaches a dependency only through a metapackage can include its `files` entries before that dependency's, because the autoloader orders them by each package's direct `require`.
 
 The run supports none of php-scoper's `expose-*` options, since each plugin keeps its own prefixed copy of what it scopes: the namespace-string patcher prefixes the global name in the alias php-scoper writes for an exposed class, so the class stays unexposed.
 

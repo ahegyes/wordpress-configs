@@ -15,7 +15,7 @@
 
 - [ ] Tests added or updated (PHPUnit suites under `tests/Unit/`)
 - [ ] The checks in CONTRIBUTING.md pass locally
-- [ ] If this changes a reusable workflow's inputs or outputs, their `description:` states the new contract
+- [ ] Reusable-workflow input changes follow CONTRIBUTING.md
 - [ ] If this changes a ruleset, downstream consumer behavior is considered (Composer consumers on `^2.0` take it at the next release)
 
 ## Breaking changes for downstream consumers
