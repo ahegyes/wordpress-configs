@@ -602,7 +602,13 @@ final class ReleaseWorkflowTest extends TestCase {
 			$this->write_project( array( 'CHANGELOG.md' => $changelog ) );
 		}
 
-		$result = $this->run_build_step( 'Verify the changelog section', array( 'VERSION' => $version ) );
+		$result = $this->run_build_step(
+			'Verify the changelog section',
+			array(
+				'VERSION' => $version,
+				'PUBLISH' => 'false',
+			)
+		);
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 		if ( 1 === $expected_status ) {

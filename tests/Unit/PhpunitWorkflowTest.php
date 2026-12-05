@@ -5,7 +5,6 @@ namespace DeepWebSolutions\Config\Tests\Unit;
 use DeepWebSolutions\Config\Tests\Support\RunsWorkflowStepsTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Yaml\Yaml;
 
 final class PhpunitWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
@@ -153,33 +152,5 @@ final class PhpunitWorkflowTest extends TestCase {
 		foreach ( $copies as $workflow => $job ) {
 			self::assertSame( $script, self::step( self::job( $workflow, $job ), $name )['run'] ?? null, $workflow );
 		}
-	}
-
-	/**
-	 * @return array<mixed>
-	 */
-	protected static function job( string $workflow, string $job ): array {
-		$definition = Yaml::parseFile( __DIR__ . '/../../.github/workflows/' . $workflow );
-		self::assertIsArray( $definition );
-		self::assertIsArray( $definition['jobs'] ?? null );
-		self::assertIsArray( $definition['jobs'][ $job ] ?? null );
-
-		return $definition['jobs'][ $job ];
-	}
-
-	/**
-	 * @param array<mixed> $job
-	 *
-	 * @return array<mixed>
-	 */
-	protected static function step( array $job, string $name ): array {
-		self::assertIsArray( $job['steps'] ?? null );
-		foreach ( $job['steps'] as $step ) {
-			if ( \is_array( $step ) && ( $step['name'] ?? null ) === $name ) {
-				return $step;
-			}
-		}
-
-		self::fail( "No step named '$name'." );
 	}
 }

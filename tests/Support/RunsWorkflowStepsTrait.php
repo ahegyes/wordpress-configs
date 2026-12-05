@@ -57,26 +57,45 @@ trait RunsWorkflowStepsTrait {
 	}
 
 	/**
-	 * @param array<string, string> $env
-	 *
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
+	 * @return array<mixed>
 	 */
-	protected function run_step( string $workflow, string $job, string $name, array $env ): array {
+	protected static function job( string $workflow, string $job ): array {
 		$definition = Yaml::parseFile( __DIR__ . '/../../.github/workflows/' . $workflow );
 		self::assertIsArray( $definition );
 		self::assertIsArray( $definition['jobs'] ?? null );
 		$job_definition = $definition['jobs'][ $job ] ?? null;
 		self::assertIsArray( $job_definition, "No job '$job' in $workflow." );
-		self::assertIsArray( $job_definition['steps'] ?? null );
 
-		$script = null;
-		foreach ( $job_definition['steps'] as $step ) {
+		return $job_definition;
+	}
+
+	/**
+	 * @param array<mixed> $job
+	 *
+	 * @return array<mixed>
+	 */
+	protected static function step( array $job, string $name ): array {
+		self::assertIsArray( $job['steps'] ?? null );
+		foreach ( $job['steps'] as $step ) {
 			if ( \is_array( $step ) && ( $step['name'] ?? null ) === $name ) {
-				$script = $step['run'] ?? null;
+				return $step;
 			}
 		}
 
+		self::fail( "No step named '$name'." );
+	}
+
+	/**
+	 * @param array<string, string> $env
+	 *
+	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
+	 */
+	protected function run_step( string $workflow, string $job, string $name, array $env ): array {
+		$step   = self::step( self::job( $workflow, $job ), $name );
+		$script = $step['run'] ?? null;
 		self::assertIsString( $script, "No run step named '$name' in job '$job' of $workflow." );
+		self::assertArrayNotHasKey( 'shell', $step );
+		self::assertSame( array(), \array_diff_key( (array) ( $step['env'] ?? array() ), $env ), 'The test must set every variable the step declares.' );
 
 		$log = $this->work_dir . '/step.log';
 		\file_put_contents( $this->work_dir . '/step.sh', $script );
