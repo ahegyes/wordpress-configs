@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       project-path:
-        description: 'Path to the project, relative to the repository root. npm ci runs here, so package.json and package-lock.json are required, declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
+        description: 'Path to the project, relative to the repository root. Composer and npm install here, so composer.json, requiring ahegyes/wordpress-configs under require-dev, package.json and package-lock.json are required, the npm manifest declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
         type: string
         required: false
         default: '.'
@@ -53,6 +53,13 @@ on:
         type: boolean
         required: false
         default: true
+    secrets:
+      SVN_USERNAME:
+        description: 'wp.org SVN username, for wp-org: true. The caller passes it by name, and the deploy reads its value from the calling repository''s wp-org-release environment.'
+        required: false
+      SVN_PASSWORD:
+        description: 'wp.org SVN password, for wp-org: true. The caller passes it by name, and the deploy reads its value from the calling repository''s wp-org-release environment.'
+        required: false
 
 # A group holds one pending run and cancels an older one, so dry runs, which publish nothing, queue apart from the releases.
 concurrency:
@@ -214,10 +221,7 @@ jobs:
         working-directory: ${{ inputs.project-path }}
         run: |
           header_domain=$(sed -nE 's|^[[:space:]/*#@]*Text Domain:[[:space:]]*([^[:space:]]+).*$|\1|p' "$ENTRY_FILE" | head -n 1)
-          composer_domain=''
-          if [ -f composer.json ]; then
-            composer_domain=$(jq -r '.extra["text-domain"] // empty' composer.json)
-          fi
+          composer_domain=$(jq -r '.extra["text-domain"] // empty' composer.json)
           if [ "$header_domain" != "$PLUGIN_SLUG" ] || { [ -n "$composer_domain" ] && [ "$composer_domain" != "$PLUGIN_SLUG" ]; }; then
             echo "::error::The text domain must equal the plugin slug '$PLUGIN_SLUG' — $ENTRY_FILE Text Domain header: '${header_domain:-none}', composer.json extra.text-domain: '${composer_domain:-none}'."
             exit 1
@@ -342,7 +346,7 @@ jobs:
 
           // The project's own manifest states the floor of the plugin's code, and scoped packages ship from vendor-prefixed/ although Composer counts them as development packages.
           $packages = array();
-          $project  = is_file( 'composer.json' ) ? json_decode( (string) file_get_contents( 'composer.json' ), true ) : null;
+          $project  = json_decode( (string) file_get_contents( 'composer.json' ), true );
           if ( is_array( $project ) ) {
               $packages[] = $project;
           }
@@ -836,7 +840,7 @@ jobs:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
           if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
-            echo "::error::Missing SVN credentials — create environment wp-org-release in the calling repository with secrets SVN_USERNAME and SVN_PASSWORD."
+            echo "::error::Missing SVN credentials — create environment wp-org-release in the calling repository with secrets SVN_USERNAME and SVN_PASSWORD, and pass both by name under the calling job's secrets."
             exit 1
           fi
 
