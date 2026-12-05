@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a9e01c0b8d23c929cab9a13533122acd",
+    "content-hash": "0c3d6f304ada9c41d3a3d8dfef784737",
     "packages": [
         {
             "name": "composer/class-map-generator",
@@ -9330,8 +9330,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.5",
-        "ext-json": "*"
+        "php": ">=8.5"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

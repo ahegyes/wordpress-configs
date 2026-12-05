@@ -13,7 +13,6 @@
 
 	"require": {
 		"php": ">=8.5",
-		"ext-json": "*",
 
 		"composer/class-map-generator": "^1",
 		"nikic/php-parser": "^5",

@@ -13,8 +13,5 @@
 		"summary": "tests/.cache/infection/summary.log"
 	},
 	"timeout": 60,
-	"testFrameworkOptions": "--exclude-group=slow",
-	"mutators": {
-		"@default": true
-	}
+	"testFrameworkOptions": "--exclude-group=slow"
 }

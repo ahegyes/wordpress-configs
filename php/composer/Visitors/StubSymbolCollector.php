@@ -21,7 +21,7 @@ final class StubSymbolCollector extends NodeVisitorAbstract {
 	 *
 	 * @var     string
 	 */
-	public const SYMBOL_NAME_REGEX = '/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff\\\\]*$/';
+	public const string SYMBOL_NAME_REGEX = '/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff\\\\]*$/';
 
 	/**
 	 * The class names the stubs declare, including the aliases class_alias() calls declare.
@@ -53,27 +53,17 @@ final class StubSymbolCollector extends NodeVisitorAbstract {
 	 */
 	#[\Override]
 	public function enterNode( Node $node ): int|null {
-		switch ( \get_class( $node ) ) {
-			case Node\Stmt\Class_::class:
-			case Node\Stmt\Interface_::class:
-			case Node\Stmt\Trait_::class:
-			case Node\Stmt\Enum_::class:
-				if ( ! \is_null( $node->namespacedName ) ) {
-					$this->collect( $this->classes, $node->namespacedName->toString() );
-				}
-				return NodeVisitor::DONT_TRAVERSE_CHILDREN;
-			case Node\Stmt\Function_::class:
-				if ( ! \is_null( $node->namespacedName ) ) {
-					$this->collect( $this->functions, $node->namespacedName->toString() );
-				}
-				break;
-			case Node\Stmt\Const_::class:
-				foreach ( $node->consts as $const ) {
-					if ( ! \is_null( $const->namespacedName ) ) {
-						$this->collect( $this->constants, $const->namespacedName->toString() );
-					}
-				}
-				break;
+		if ( $node instanceof Node\Stmt\ClassLike ) {
+			$this->collect( $this->classes, $node->namespacedName?->toString() );
+			return NodeVisitor::DONT_TRAVERSE_CHILDREN;
+		}
+
+		if ( $node instanceof Node\Stmt\Function_ ) {
+			$this->collect( $this->functions, $node->namespacedName?->toString() );
+		} elseif ( $node instanceof Node\Stmt\Const_ ) {
+			foreach ( $node->consts as $const ) {
+				$this->collect( $this->constants, $const->namespacedName?->toString() );
+			}
 		}
 
 		return null;
@@ -130,15 +120,15 @@ final class StubSymbolCollector extends NodeVisitorAbstract {
 	// region HELPERS
 
 	/**
-	 * Adds a symbol when it has the name shape php-scoper's exclusion lists accept.
+	 * Adds a symbol when it has a name of the shape php-scoper's exclusion lists accept.
 	 *
 	 * @param   list<string> $symbols The symbol list to append to.
-	 * @param   string       $symbol  The symbol name.
+	 * @param   string|null  $symbol  The symbol name, or null for an anonymous class.
 	 *
 	 * @return  void
 	 */
-	protected function collect( array &$symbols, string $symbol ): void {
-		if ( 1 === \preg_match( self::SYMBOL_NAME_REGEX, $symbol ) ) {
+	protected function collect( array &$symbols, ?string $symbol ): void {
+		if ( ! \is_null( $symbol ) && 1 === \preg_match( self::SYMBOL_NAME_REGEX, $symbol ) ) {
 			$symbols[] = $symbol;
 		}
 	}
