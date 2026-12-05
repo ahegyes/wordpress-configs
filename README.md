@@ -254,6 +254,7 @@ module.exports = defineConfig( { ...baseConfig, use: { ...baseConfig.use } } );
 Releases follow Semantic Versioning on this contract, which stays stable through 2.x, so a change to it ships as the next major:
 
 - each reusable workflow's path, its input names, types, required flags and visible defaults, and its secrets;
+- the script names `reusable-release.yml` runs, as [the scripts contract's "Fixed names"](docs/scripts-contract.md#fixed-names) lists them;
 - the files a project references by path: the PHPCS rulesets, the PHPStan configs and `php/php-scoper/scoper-base.inc.php`;
 - the `ScopePhpDependencies::postAutoloadDump` callback and the `extra` keys it reads;
 - the npm package's `exports`.
