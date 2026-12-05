@@ -10,10 +10,9 @@ Install the dependencies on the PHP, Composer, Node and npm versions the README 
 composer packages-install
 npm install
 composer quality-check
-composer audit --abandoned=report
+npm run audit
 npm run lint:scripts
 npm run lint:config
-npm audit --omit=dev --audit-level=high
 actionlint
 zizmor --config .github/zizmor.yml .github/
 ```

@@ -1,5 +1,5 @@
-// Smoke fixture for node/tsconfig.base.json — proves it loads and that strict mode is applied.
+// Smoke fixture for node/tsconfig.base.json — proves it loads and that strict mode applies.
 export const configSmoke: number = 1;
 
-// @ts-expect-error only compiles under strictNullChecks; dropping `strict` from the base fails the smoke.
+// @ts-expect-error The base relies on TypeScript's strict default, so a base or compiler that turns it off fails the smoke.
 export const strictProbe: string = null;

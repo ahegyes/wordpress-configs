@@ -10,8 +10,8 @@ A name is a package name or an `fnmatch()` pattern, such as `'your-vendor/your-l
 
 A scope run:
 
-- scopes every file of each scoped package into `vendor-prefixed.tmp/` and, once php-scoper succeeds, moves it to `vendor-prefixed/<vendor>/<package>/` in place of the previous build, refusing a `vendor-prefixed/` that is a symbolic link, so a run php-scoper fails keeps the previous build;
-- leaves global the WordPress symbols of `sniccowp/php-scoper-wordpress-excludes`, Action Scheduler (`as_*` and `ActionScheduler*`), every symbol of the stubs files the project or a scoped package declares under `extra.scoping-stubs`, and their namespaces;
+- scopes every file of each scoped package, outside its `tests/` and `Tests/` directories at any depth, into `vendor-prefixed.tmp/` and, once php-scoper succeeds, moves it to `vendor-prefixed/<vendor>/<package>/` in place of the previous build, refusing a `vendor-prefixed/` that is a symbolic link, so a run php-scoper fails keeps the previous build;
+- leaves global the WordPress symbols of `sniccowp/php-scoper-wordpress-excludes`, Action Scheduler (`as_*` and `ActionScheduler*`), every symbol of the stubs files the project or a scoped package declares under `extra.scoping-stubs`, and their namespaces, as well as the global constants the scoped packages declare;
 - prefixes the strings that start with a scoped package's own namespace, which libraries use to build class names, unless they name a namespace the run leaves global or a symbol in one;
 - applies the recipe of each scoped package that has one in `php/php-scoper/recipes/<vendor>/<package>.inc.php`;
 - rewrites each string literal of the text domain a scoped package declares under `extra.scoping-text-domain` to the project's `extra.text-domain`, unless the two are the same;
@@ -44,7 +44,7 @@ The project or a scoped package declares the stubs files of the host symbols the
 
 ## Text domains
 
-A package whose strings take the host plugin's text domain declares the domain it uses, and the project declares its own:
+A package whose strings take the host plugin's text domain declares the domain it uses, as below, and the project declares its own under `extra.text-domain`:
 
 ```json
 {
