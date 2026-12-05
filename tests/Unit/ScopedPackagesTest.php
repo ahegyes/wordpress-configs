@@ -32,7 +32,15 @@ final class ScopedPackagesTest extends TestCase {
 		return array(
 			'replaced-dependency'          => array(
 				array(
-					self::package( 'acme/app', array( 'require' => array( 'acme/upstream' => '*' ) ) ),
+					self::package(
+						'acme/app',
+						array(
+							'require' => array(
+								'php'           => '>=8.1',
+								'acme/upstream' => '*',
+							),
+						)
+					),
 					self::package( 'acme/fork', array( 'replace' => array( 'acme/upstream' => '*' ) ) ),
 				),
 				array(),
@@ -48,11 +56,20 @@ final class ScopedPackagesTest extends TestCase {
 			),
 			'composer-plugin-dependency'   => array(
 				array(
-					self::package( 'acme/app', array( 'require' => array( 'acme/installer' => '*' ) ) ),
+					self::package(
+						'acme/app',
+						array(
+							'require' => array(
+								'acme/installer' => '*',
+								'acme/loader'    => '*',
+							),
+						)
+					),
 					self::package( 'acme/installer', array( 'type' => 'composer-plugin' ) ),
+					self::package( 'acme/loader' ),
 				),
 				array(),
-				array( 'acme/app' ),
+				array( 'acme/app', 'acme/loader' ),
 			),
 			'metapackage-dependency'       => array(
 				array(
@@ -80,6 +97,15 @@ final class ScopedPackagesTest extends TestCase {
 				array( 'acme/app' ),
 			),
 		);
+	}
+
+	public function test_a_dropped_name_keeps_a_package_a_pattern_matches_unscoped(): void {
+		$this->install( array( self::package( 'acme/app' ), self::package( 'acme/polyfill' ) ), array() );
+
+		$directories = ScopedPackages::resolve( $this->vendor_dir, array( 'acme/*', '!acme/polyfill' ) );
+
+		self::assertSame( array( 'acme/app' ), \array_keys( $directories['scoped'] ) );
+		self::assertSame( array( 'acme/polyfill' ), \array_keys( $directories['dropped'] ) );
 	}
 
 	public function test_a_dependency_nothing_installs_replaces_or_provides_fails(): void {
