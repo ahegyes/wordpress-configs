@@ -74,6 +74,7 @@ jobs:
       PLUGIN_SLUG: ${{ inputs.plugin-slug }}
       WP_ORG: ${{ inputs.wp-org }}
     outputs:
+      assets-digest: ${{ steps.wp-org-assets.outputs.assets-digest }}
       digest: ${{ steps.archive-digest.outputs.digest }}
       release-notes: ${{ steps.changelog.outputs.release-notes }}
       requires-scoped: ${{ steps.scoping.outputs.requires-scoped }}
@@ -522,16 +523,21 @@ jobs:
           retention-days: 30
 
       - name: Prepare the wp.org assets artifact
+        id: wp-org-assets
         if: ${{ inputs.wp-org }}
         working-directory: ${{ inputs.project-path }}
         run: |
           rm -rf wp-org-assets-artifact
           mkdir -p wp-org-assets-artifact
           if [ -d .wordpress-org ]; then
-            cp -R .wordpress-org/. wp-org-assets-artifact/
+            cp -RL .wordpress-org/. wp-org-assets-artifact/
+            # upload-artifact leaves out hidden files and uploads a link as its target, so the artifact and its digest hold only what it uploads.
+            find wp-org-assets-artifact -mindepth 1 -name '.*' -prune -exec rm -rf {} +
           fi
           # A placeholder keeps the artifact non-empty, so the deploy job's download succeeds for a plugin without .wordpress-org/.
           touch wp-org-assets-artifact/__artifact_keep__
+          assets_digest=$(cd wp-org-assets-artifact && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+          echo "assets-digest=$assets_digest" >> "$GITHUB_OUTPUT"
 
       - name: Upload the wp.org assets artifact
         if: ${{ inputs.wp-org }}
@@ -805,10 +811,16 @@ jobs:
       - name: Verify the artifact digest
         env:
           EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+          EXPECTED_ASSETS_DIGEST: ${{ needs.build.outputs.assets-digest }}
         run: |
           actual_digest=$(sha256sum "./dist/$PLUGIN_SLUG.zip" | awk '{print $1}')
           if [ "$actual_digest" != "$EXPECTED_DIGEST" ]; then
             echo "::error::Zip digest mismatch — expected '$EXPECTED_DIGEST', got '$actual_digest'."
+            exit 1
+          fi
+          actual_assets_digest=$(cd ./wp-org-assets && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+          if [ "$actual_assets_digest" != "$EXPECTED_ASSETS_DIGEST" ]; then
+            echo "::error::wp.org assets digest mismatch — expected '$EXPECTED_ASSETS_DIGEST', got '$actual_assets_digest'."
             exit 1
           fi
 
