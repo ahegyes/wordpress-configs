@@ -707,6 +707,82 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertMatchesRegularExpression( '/^::error::Refusing to deploy/m', $result['output'] );
 	}
 
+	public static function provide_asset_changes(): array {
+		return array(
+			'none'                => array( array(), 0 ),
+			'no-assets-directory' => array( null, 0 ),
+			'a-changed-file'      => array( array( 'banner-772x250.png' => 'another banner' ), 1 ),
+			'an-added-file'       => array( array( 'icon-256x256.png' => 'icon' ), 1 ),
+		);
+	}
+
+	/**
+	 * @param array<string, string>|null $changes
+	 */
+	#[DataProvider( 'provide_asset_changes' )]
+	public function test_the_wp_org_deploy_ships_only_the_assets_the_build_packed( ?array $changes, int $expected_status ): void {
+		if ( null !== $changes ) {
+			$this->write_project(
+				array(
+					'.wordpress-org/banner-772x250.png' => 'banner',
+					'.wordpress-org/screenshots/screenshot-1.png' => 'screenshot',
+				)
+			);
+		}
+
+		$packed = $this->run_build_step( 'Prepare the wp.org assets artifact', array() );
+		self::assertSame( 0, $packed['status'], $packed['output'] );
+		self::assertArrayHasKey( 'assets-digest', $packed['outputs'] );
+
+		$this->write_archive( array( 'main.php' ) );
+		\mkdir( $this->work_dir . '/project/dist' );
+		\rename( $this->work_dir . '/project/acme-plugin.zip', $this->work_dir . '/project/dist/acme-plugin.zip' );
+		\rename( $this->work_dir . '/project/wp-org-assets-artifact', $this->work_dir . '/project/wp-org-assets' );
+		foreach ( $changes ?? array() as $file => $contents ) {
+			\file_put_contents( $this->work_dir . '/project/wp-org-assets/' . $file, $contents );
+		}
+
+		$result = $this->run_step(
+			'reusable-release.yml',
+			'wp-org',
+			'Verify the artifact digest',
+			array(
+				'PLUGIN_SLUG'            => 'acme-plugin',
+				'EXPECTED_DIGEST'        => (string) \hash_file( 'sha256', $this->work_dir . '/project/dist/acme-plugin.zip' ),
+				'EXPECTED_ASSETS_DIGEST' => $packed['outputs']['assets-digest'],
+			)
+		);
+
+		self::assertSame( $expected_status, $result['status'], $result['output'] );
+		if ( 1 === $expected_status ) {
+			self::assertMatchesRegularExpression( '/^::error::wp\.org assets digest mismatch/m', $result['output'] );
+		}
+	}
+
+	public function test_the_assets_artifact_packs_only_what_the_upload_keeps(): void {
+		$this->write_project(
+			array(
+				'.wordpress-org/banner-772x250.png'   => 'banner',
+				'.wordpress-org/.gitkeep'             => '',
+				'.wordpress-org/.thumbnails/x.png'    => 'thumbnail',
+				'.wordpress-org/screenshots/.gitkeep' => '',
+			)
+		);
+		\symlink( 'banner-772x250.png', $this->work_dir . '/project/.wordpress-org/icon-256x256.png' );
+
+		$packed = $this->run_build_step( 'Prepare the wp.org assets artifact', array() );
+		self::assertSame( 0, $packed['status'], $packed['output'] );
+
+		$files = array();
+		foreach ( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $this->work_dir . '/project/wp-org-assets-artifact', \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+			self::assertFalse( \is_link( (string) $file ), "$file is a symbolic link." );
+			$files[] = \substr( (string) $file, \strlen( $this->work_dir . '/project/wp-org-assets-artifact/' ) );
+		}
+		\sort( $files );
+
+		self::assertSame( array( '__artifact_keep__', 'banner-772x250.png', 'icon-256x256.png' ), $files );
+	}
+
 	public function test_required_files_are_found_in_a_large_archive(): void {
 		$files = array( 'main.php' );
 		for ( $i = 0; $i < 2500; $i++ ) {
