@@ -123,12 +123,28 @@ probes.push( [
 		}
 		for ( const path of [
 			'build/x.js',
+			'node_modules/x.js',
 			'vendor/x.js',
 			'vendor-prefixed/x.js',
 		] ) {
 			if ( ! ( await eslint.isPathIgnored( resolve( path ) ) ) ) {
 				throw new Error( `${ path } is linted` );
 			}
+		}
+
+		const [ consoleResult ] = await eslint.lintText(
+			'console.log( 1 );\n',
+			{
+				filePath: resolve( 'tests/Fixtures/node-config/probe.js' ),
+			}
+		);
+		if (
+			! consoleResult.messages.some(
+				( message ) =>
+					'no-console' === message.ruleId && 2 === message.severity
+			)
+		) {
+			throw new Error( 'console.log does not fail the lint' );
 		}
 	},
 ] );
@@ -152,6 +168,7 @@ probes.push( [
 			'reportDescriptionlessDisables',
 			'reportInvalidScopeDisables',
 			'reportNeedlessDisables',
+			'reportUnscopedDisables',
 		] ) {
 			if ( true !== config[ flag ] ) {
 				throw new Error( `${ flag } is not enabled` );
