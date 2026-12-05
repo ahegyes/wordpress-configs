@@ -43,6 +43,10 @@
 		"@wordpress/stylelint-config": "^27.3.0",
 		"typescript": "^6.0.3"
 	},
+	"overrides": {
+		"katex": "^0.18.2",
+		"markdownlint-cli": "^0.50.1"
+	},
 	"scripts": {
 		"packages-install:all": "composer packages-install && npm run packages-install",
 		"packages-update:all": "composer packages-update && npm run packages-update && npm run packages-update:wp",

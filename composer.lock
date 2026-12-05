@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0c3d6f304ada9c41d3a3d8dfef784737",
+    "content-hash": "82857c7019369d990de6fdb3ce6834f6",
     "packages": [
         {
             "name": "composer/class-map-generator",
