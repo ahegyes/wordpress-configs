@@ -2,6 +2,10 @@
 
 namespace DeepWebSolutions\Config\Tests\Unit;
 
+use Composer\Composer;
+use Composer\IO\NullIO;
+use Composer\Script\Event;
+use Composer\Util\Platform;
 use DeepWebSolutions\Config\Composer\ScopePhpDependencies;
 use DeepWebSolutions\Config\Tests\Support\RecordsInstalledPackagesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -120,6 +124,38 @@ final class ScopePhpDependenciesTest extends TestCase {
 
 		self::assertSame( 0, $exit_code, \implode( "\n", $output ) );
 		self::assertSame( '[true,true,true,true,true,true,true,"Acme\\\\Scoped\\\\Acme\\\\Commerce\\\\Formats\\\\Csv",false,false]', \implode( "\n", $output ) );
+	}
+
+	public function test_the_autoload_includes_every_listed_file_and_skips_a_listed_path_not_shipped(): void {
+		$project  = self::make_project( array( 'acme/commerce' ) );
+		$package  = $project . '/vendor/acme/commerce';
+		$manifest = self::decode( $package . '/composer.json' );
+		self::assertIsArray( $manifest['autoload'] );
+		$manifest['autoload']['files']    = array( 'functions.php', 'helpers.php' );
+		$manifest['autoload']['classmap'] = array( 'lib/', 'generated/' );
+		\file_put_contents( $package . '/composer.json', \json_encode( $manifest, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES ) );
+		\file_put_contents( $package . '/helpers.php', "<?php\n\nnamespace Acme\\Commerce;\n\nfunction get_helper_label(): string {\n\treturn 'helper';\n}\n" );
+
+		ScopePhpDependencies::scope( $project );
+
+		$autoload = self::read( $project . '/vendor-prefixed/scoper-autoload.php' );
+		self::assertStringContainsString( "require_once __DIR__ . '/acme/commerce/functions.php';\nrequire_once __DIR__ . '/acme/commerce/helpers.php';\n", $autoload );
+		self::assertStringContainsString( "'Acme\\\\Scoped\\\\LegacyRenderer'", $autoload );
+	}
+
+	public function test_scope_run_scopes_only_on_a_development_install(): void {
+		$project = self::make_project( array( 'acme/loader' ) );
+		Platform::putEnv( 'COMPOSER', $project . '/composer.json' );
+
+		try {
+			ScopePhpDependencies::postAutoloadDump( new Event( 'post-autoload-dump', new Composer(), new NullIO(), false ) );
+			self::assertDirectoryDoesNotExist( $project . '/vendor-prefixed' );
+
+			ScopePhpDependencies::postAutoloadDump( new Event( 'post-autoload-dump', new Composer(), new NullIO(), true ) );
+			self::assertFileExists( $project . '/vendor-prefixed/acme/loader/load.php' );
+		} finally {
+			Platform::clearEnv( 'COMPOSER' );
+		}
 	}
 
 	public function test_the_classmap_skips_paths_excluded_from_it(): void {
@@ -359,6 +395,7 @@ final class ScopePhpDependenciesTest extends TestCase {
 			'function-taken-for-a-class'      => array( $return, "\t\tnew \\Acme\\Commerce\\get_label_prefix();\n" . $return, 'Acme\Scoped\Acme\Commerce\get_label_prefix' ),
 			'namespace-taken-for-a-class'     => array( $return, "\t\tnew \\Acme\\Commerce\\Formats();\n" . $return, 'Acme\Scoped\Acme\Commerce\Formats' ),
 			'constant-in-another-case'        => array( $return, "\t\t\$label = \\Acme\\Commerce\\Label;\n" . $return, 'Acme\Scoped\Acme\Commerce\Label' ),
+			'function-imported-as-a-class'    => array( 'use Psr\Log\LoggerInterface;', "use Psr\\Log\\LoggerInterface;\nuse Acme\\Commerce\\get_label_prefix;", 'Acme\Scoped\Acme\Commerce\get_label_prefix' ),
 		);
 	}
 
@@ -466,16 +503,27 @@ final class ScopePhpDependenciesTest extends TestCase {
 		);
 	}
 
-	public function test_scope_run_fails_when_the_scoped_code_declares_a_class_outside_the_prefix(): void {
+	public static function provide_namespaces_outside_the_prefix(): array {
+		return array(
+			'host-namespace'                    => array( 'PHPMailer\PHPMailer', null ),
+			'namespace-that-starts-like-prefix' => array( 'Acme\ScopedMailer', 'Acme\ScopedMailer' ),
+		);
+	}
+
+	#[DataProvider( 'provide_namespaces_outside_the_prefix' )]
+	public function test_scope_run_fails_when_the_scoped_code_declares_a_class_outside_the_prefix( string $namespace, ?string $excluded ): void {
 		$project = self::make_project( array( 'acme/commerce' ) );
-		\file_put_contents( $project . '/vendor/acme/commerce/lib/Mailer.php', "<?php\n\nnamespace PHPMailer\\PHPMailer;\n\nclass PHPMailer {}\n" );
+		\file_put_contents( $project . '/vendor/acme/commerce/lib/Mailer.php', "<?php\n\nnamespace $namespace;\n\nclass Mailer {}\n" );
+		if ( ! \is_null( $excluded ) ) {
+			\file_put_contents( $project . '/scoper.inc.php', \str_replace( 'return ( require', '$config = ( require', self::read( $project . '/scoper.inc.php' ) ) . "\$config['exclude-namespaces'][] = " . \var_export( $excluded, true ) . ";\n\nreturn \$config;\n" );
+		}
 
 		try {
 			ScopePhpDependencies::scope( $project );
 			self::fail( 'The scope run did not fail.' );
 		} catch ( \RuntimeException $exception ) {
 			self::assertStringContainsString( 'outside the prefix', $exception->getMessage() );
-			self::assertMatchesRegularExpression( '/\nPHPMailer\\\\PHPMailer$/m', $exception->getMessage() );
+			self::assertMatchesRegularExpression( '/\n' . \preg_quote( $namespace, '/' ) . '$/m', $exception->getMessage() );
 		}
 	}
 
@@ -534,6 +582,17 @@ final class ScopePhpDependenciesTest extends TestCase {
 
 		$this->expectException( \RuntimeException::class );
 		$this->expectExceptionMessageIsOrContains( 'src/Compiler/Template.php' );
+
+		ScopePhpDependencies::scope( $project );
+	}
+
+	public function test_scope_run_fails_when_a_recipe_s_search_string_is_gone(): void {
+		$project = self::make_project( array( 'dompdf/php-font-lib' ), array(), array( 'dompdf/php-font-lib' ) );
+		$file    = $project . '/vendor/dompdf/php-font-lib/src/FontLib/TrueType/File.php';
+		\file_put_contents( $file, \str_replace( 'return $class_parts[1];', 'return \end( $class_parts );', self::read( $file ) ) );
+
+		$this->expectException( \RuntimeException::class );
+		$this->expectExceptionMessageMatches( '/no longer contains/' );
 
 		ScopePhpDependencies::scope( $project );
 	}
@@ -604,7 +663,7 @@ final class ScopePhpDependenciesTest extends TestCase {
 			ScopePhpDependencies::scope( $project );
 			self::fail( 'The scope run did not fail.' );
 		} catch ( \RuntimeException $exception ) {
-			self::assertStringContainsString( 'vendor-prefixed', $exception->getMessage() );
+			self::assertStringContainsString( 'which is a symbolic link', $exception->getMessage() );
 		}
 
 		self::assertFileExists( $project . '/src/Plugin.php' );
