@@ -122,6 +122,39 @@ final class PhpunitWorkflowTest extends TestCase {
 		self::assertSame( \array_diff_key( self::step( $phpunit, "Resolve the site's PHP" ), array( 'if' => true ) ), self::step( $e2e, "Resolve the site's PHP" ) );
 	}
 
+	public static function provide_copied_steps(): array {
+		return array(
+			'node-version' => array(
+				'Require a Node version in package.json',
+				array(
+					'reusable-playwright-e2e.yml'      => 'e2e',
+					'reusable-release.yml'             => 'build',
+					'reusable-scripts-styles-lint.yml' => 'lint',
+				),
+			),
+			'wp-env-check' => array(
+				'Install npm dependencies',
+				array(
+					'reusable-playwright-e2e.yml' => 'e2e',
+					'reusable-release.yml'        => 'test',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @param array<string, string> $copies
+	 */
+	#[DataProvider( 'provide_copied_steps' )]
+	public function test_each_copy_of_a_step_runs_this_workflow_s_script( string $name, array $copies ): void {
+		$script = self::step( self::job( 'reusable-phpunit.yml', 'phpunit' ), $name )['run'] ?? null;
+		self::assertIsString( $script );
+
+		foreach ( $copies as $workflow => $job ) {
+			self::assertSame( $script, self::step( self::job( $workflow, $job ), $name )['run'] ?? null, $workflow );
+		}
+	}
+
 	/**
 	 * @return array<mixed>
 	 */
