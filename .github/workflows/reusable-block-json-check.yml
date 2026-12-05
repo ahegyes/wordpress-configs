@@ -47,19 +47,17 @@ jobs:
         env:
           AJV: ${{ github.workspace }}/.block-json-tools/node/block-json/node_modules/.bin/ajv
         run: |
-          # Each file takes its own -d argument, so a plugin with several blocks validates every one.
           mapfile -d '' files < <(find . -path ./node_modules -prune -o -path ./vendor -prune -o -path ./.block-json-tools -prune -o -name 'block.json' -print0)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "No block.json files found — nothing to validate."
             exit 0
           fi
-          # The trunk schema, the only block.json schema schemas.wp.org publishes, is fetched to a .json path, because ajv-cli reads -s from disk and picks its parser from the extension, and curl -f fails the check during an outage.
+          # The trunk schema, the only block.json schema schemas.wp.org publishes, is fetched to a .json path, because ajv-cli reads -s from disk and picks its parser from the extension.
           schema="$(mktemp -d)/schema.json"
-          curl -fsSL https://schemas.wp.org/trunk/block.json -o "$schema"
+          curl -fsSL --retry 3 --retry-all-errors --max-time 20 https://schemas.wp.org/trunk/block.json -o "$schema"
+          # One ajv run takes every file as its own -d argument, so each schema-invalid block.json is reported, not only the first.
+          args=()
           for file in "${files[@]}"; do
-            echo "Validating $file"
-            "$AJV" validate \
-              -s "$schema" \
-              -d "$file" \
-              --strict=false
+            args+=(-d "$file")
           done
+          "$AJV" validate -s "$schema" "${args[@]}" --strict=false
