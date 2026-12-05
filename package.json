@@ -2,6 +2,7 @@
 	"name": "@ahegyes/wordpress-configs",
 	"version": "0.0.0",
 	"private": true,
+	"type": "commonjs",
 	"description": "Shared baseline configurations for the Node tooling of WordPress projects.",
 	"license": "MIT",
 	"repository": {
@@ -36,9 +37,11 @@
 		"prettier": "npm:wp-prettier@^3.0.3"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.65.1",
 		"@wordpress/eslint-plugin": "^28.2.0",
 		"@wordpress/scripts": "^37.2.0",
-		"@wordpress/stylelint-config": "^27.2.0"
+		"@wordpress/stylelint-config": "^27.2.0",
+		"typescript": "^6.0.3"
 	},
 	"scripts": {
 		"packages-install:all": "composer packages-install && npm run packages-install",
@@ -48,10 +51,10 @@
 		"packages-update": "npm update",
 		"packages-update:wp": "wp-scripts packages-update",
 
-		"format:scripts": "wp-scripts format ./node tests/Fixtures/node-config/smoke.mjs eslint.config.mjs --no-error-on-unmatched-pattern",
+		"format:scripts": "wp-scripts format ./node tests/Fixtures/node-config/smoke.mjs eslint.config.mjs",
 		"format:all": "( composer format:php || [ $? -eq 1 ] ) && npm run format:scripts",
 
-		"lint:scripts": "wp-scripts lint-js ./node tests/Fixtures/node-config/smoke.mjs eslint.config.mjs --no-error-on-unmatched-pattern",
+		"lint:scripts": "wp-scripts lint-js ./node tests/Fixtures/node-config/smoke.mjs eslint.config.mjs",
 		"lint:config": "node tests/Fixtures/node-config/smoke.mjs",
 		"lint:all": "composer lint:php && npm run lint:scripts && npm run lint:config",
 
