@@ -1,6 +1,6 @@
 # Contributing
 
-Consumers install `trunk` directly: Composer projects require `dev-trunk`, and workflow and npm consumers pin a `trunk` commit. Merge nothing to `trunk` that you would not release. A change to a Composer callback or a shared ruleset reaches every Composer consumer at its next update, and a change to a Node baseline or to the package's `prettier` alias of `wp-prettier` reaches npm consumers when they move their pin; state its consumer impact as for a workflow input.
+Releases are signed `vX.Y.Z` tags of `trunk`, with notes GitHub generates from the merged pull requests, so a pull request's title is its release note. Merge nothing to `trunk` that you would not release. [The README's contract](README.md#contract-and-versioning) sets what a release may change: a change to a Composer callback or a shared ruleset reaches every Composer consumer on `^2.0` at its next update after the release, and a change to a Node baseline or to the package's `prettier` alias of `wp-prettier` reaches npm consumers when they move their tag; state its consumer impact as for a workflow input.
 
 ## Before opening a pull request
 
@@ -10,21 +10,20 @@ Install the dependencies on the PHP, Composer, Node and npm versions the README 
 composer packages-install
 npm install
 composer quality-check
-composer audit --abandoned=report
+npm run audit
 npm run lint:scripts
 npm run lint:config
-npm audit --omit=dev --audit-level=high
 actionlint
 zizmor --config .github/zizmor.yml .github/
 ```
 
-`composer quality-check` validates the manifest strictly, then runs both PHPCS profiles, PHPStan and the unit suite. CI also runs smokes with no local command, such as Plugin Check, the older-PHP syntax lane and CodeQL; [tests/README.md](tests/README.md) describes the test tiers.
+CI also runs checks with no local command; [tests/README.md](tests/README.md) describes the test tiers.
 
 ## Reusable workflows are public API
 
-Shipped `workflow_call` input names, types and semantics are frozen. An input may be added only when it is optional and its default keeps the current behavior. Renaming, removing or re-typing an input, or changing a default in a way callers can see, is a coordinated migration: land the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
+A change [the README's contract](README.md#contract-and-versioning) reserves for a major ships as a coordinated migration: release the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
 
-Give every input a `description:` in the workflow and a row in [docs/workflows.md](docs/workflows.md). [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
+Give every input a `description:` that states what it does and the values it accepts; it is the input's only documentation. [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
 
 Dependabot cannot see the actionlint `version` and the `ZIZMOR_VERSION` that `reusable-workflow-checks.yml` pins, so bump them by hand to the newest release each pinned action supports.
 

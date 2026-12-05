@@ -22,9 +22,6 @@ final class PhpcsProfilesTest extends TestCase {
 		new Filesystem()->remove( $this->scan_dir );
 	}
 
-	/**
-	 * @return array<string, array{string}>
-	 */
 	public static function provide_profiles(): array {
 		return array(
 			'production' => array( 'phpcs.dist.xml' ),
@@ -83,6 +80,13 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertArrayNotHasKey( 'Squiz.Commenting.FunctionComment.IncorrectTypeHint', $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' )['generic.php'] ?? array() );
 	}
 
+	public function test_production_profile_passes_a_plugin_that_follows_it(): void {
+		new Filesystem()->mirror( __DIR__ . '/../Fixtures/plugin-stub', $this->scan_dir );
+		\file_put_contents( $this->scan_dir . '/probe.php', "<?php declare( strict_types=1 );\n\n\$a = [];\n" );
+
+		self::assertSame( array( 'probe.php' ), \array_keys( $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' ) ) );
+	}
+
 	public function test_production_profile_skips_docblock_sniffs_in_patterns_directories(): void {
 		foreach ( array( 'patterns', 'src/Patterns' ) as $dir ) {
 			\mkdir( $this->scan_dir . '/' . $dir, 0777, true );
@@ -92,9 +96,6 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertSame( array( 'src/Patterns/x.php' ), \array_keys( $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' ) ) );
 	}
 
-	/**
-	 * @return array<string, array{string}>
-	 */
 	public static function provide_silence_is_golden_stubs(): array {
 		return array(
 			'two-line-comment'  => array( "<?php\n// Silence is golden.\n" ),
@@ -123,9 +124,6 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertArrayHasKey( 'WordPress.Security.ValidatedSanitizedInput.InputNotSanitized', $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' )['input.php'] ?? array() );
 	}
 
-	/**
-	 * @return array<string, array{string, bool}>
-	 */
 	public static function provide_void_return_profiles(): array {
 		return array(
 			'production' => array( 'phpcs.dist.xml', true ),
@@ -145,9 +143,6 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertArrayNotHasKey( 'Squiz.Commenting.FunctionComment.MissingReturn', $sources['exempt.php'] ?? array() );
 	}
 
-	/**
-	 * @return array<string, array{string, list<string>, bool}>
-	 */
 	public static function provide_floor_overrides(): array {
 		$floors = '<config name="testVersion" value="7.4-"/><config name="minimum_wp_version" value="6.8"/>';
 
@@ -159,9 +154,6 @@ final class PhpcsProfilesTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param list<string> $arguments
-	 */
 	#[DataProvider( 'provide_floor_overrides' )]
 	public function test_a_consumer_lowers_the_floors_only_after_the_profile( string $after_profile, array $arguments, bool $lowered ): void {
 		\file_put_contents( $this->scan_dir . '/floors.xml', '<?xml version="1.0"?><ruleset name="Floors"><config name="testVersion" value="7.4-"/><config name="minimum_wp_version" value="6.8"/></ruleset>' );
@@ -174,9 +166,6 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertSame( $lowered ? 'WARNING' : 'ERROR', $sources['WordPress.WP.DeprecatedFunctions.addslashes_gpcFound'] ?? null );
 	}
 
-	/**
-	 * @return array<string, array<string, string>>
-	 */
 	protected function scan( string $standard, string ...$arguments ): array {
 		$command = \sprintf(
 			'%s %s -q --report=json --no-colors --no-cache --standard=%s --basepath=%s %s %s 2>&1',

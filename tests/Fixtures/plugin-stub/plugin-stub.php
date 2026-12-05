@@ -1,7 +1,7 @@
 <?php declare( strict_types=1 );
 /**
  * Plugin Name: Plugin Stub
- * Description: Fixture plugin for the PHPCS smoke.
+ * Description: Fixture plugin that the production PHPCS profile passes.
  * Version: 1.0.0
  * Author: Acme
  * Text Domain: plugin-stub

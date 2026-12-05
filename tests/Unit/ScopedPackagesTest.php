@@ -21,11 +21,6 @@ final class ScopedPackagesTest extends TestCase {
 		new Filesystem()->remove( \dirname( $this->vendor_dir ) );
 	}
 
-	/**
-	 * @param list<array<string, mixed>> $packages
-	 * @param array<string, mixed>       $root_links
-	 * @param list<string>               $scoped
-	 */
 	#[DataProvider( 'provide_links_composer_resolved' )]
 	public function test_dependencies_follow_the_links_composer_resolved( array $packages, array $root_links, array $scoped ): void {
 		$this->install( $packages, $root_links );
@@ -33,14 +28,19 @@ final class ScopedPackagesTest extends TestCase {
 		self::assertSame( $scoped, \array_keys( ScopedPackages::resolve( $this->vendor_dir, array( 'acme/app' ) )['scoped'] ) );
 	}
 
-	/**
-	 * @return array<string, array{list<array<string, mixed>>, array<string, mixed>, list<string>}>
-	 */
 	public static function provide_links_composer_resolved(): array {
 		return array(
 			'replaced-dependency'          => array(
 				array(
-					self::package( 'acme/app', array( 'require' => array( 'acme/upstream' => '*' ) ) ),
+					self::package(
+						'acme/app',
+						array(
+							'require' => array(
+								'php'           => '>=8.1',
+								'acme/upstream' => '*',
+							),
+						)
+					),
 					self::package( 'acme/fork', array( 'replace' => array( 'acme/upstream' => '*' ) ) ),
 				),
 				array(),
@@ -56,11 +56,20 @@ final class ScopedPackagesTest extends TestCase {
 			),
 			'composer-plugin-dependency'   => array(
 				array(
-					self::package( 'acme/app', array( 'require' => array( 'acme/installer' => '*' ) ) ),
+					self::package(
+						'acme/app',
+						array(
+							'require' => array(
+								'acme/installer' => '*',
+								'acme/loader'    => '*',
+							),
+						)
+					),
 					self::package( 'acme/installer', array( 'type' => 'composer-plugin' ) ),
+					self::package( 'acme/loader' ),
 				),
 				array(),
-				array( 'acme/app' ),
+				array( 'acme/app', 'acme/loader' ),
 			),
 			'metapackage-dependency'       => array(
 				array(
@@ -90,6 +99,15 @@ final class ScopedPackagesTest extends TestCase {
 		);
 	}
 
+	public function test_a_dropped_name_keeps_a_package_a_pattern_matches_unscoped(): void {
+		$this->install( array( self::package( 'acme/app' ), self::package( 'acme/polyfill' ) ), array() );
+
+		$directories = ScopedPackages::resolve( $this->vendor_dir, array( 'acme/*', '!acme/polyfill' ) );
+
+		self::assertSame( array( 'acme/app' ), \array_keys( $directories['scoped'] ) );
+		self::assertSame( array( 'acme/polyfill' ), \array_keys( $directories['dropped'] ) );
+	}
+
 	public function test_a_dependency_nothing_installs_replaces_or_provides_fails(): void {
 		$this->install( array( self::package( 'acme/app', array( 'require' => array( 'acme/absent' => '*' ) ) ) ), array() );
 
@@ -99,10 +117,6 @@ final class ScopedPackagesTest extends TestCase {
 		ScopedPackages::resolve( $this->vendor_dir, array( 'acme/app' ) );
 	}
 
-	/**
-	 * @param list<array<string, mixed>> $packages
-	 * @param array<string, mixed>       $root_links
-	 */
 	protected function install( array $packages, array $root_links ): void {
 		$this->vendor_dir = ( \realpath( \sys_get_temp_dir() ) ?: \sys_get_temp_dir() ) . '/wp-configs-packages ' . \uniqid() . '/vendor';
 		\mkdir( $this->vendor_dir . '/composer', 0777, true );
@@ -114,11 +128,6 @@ final class ScopedPackagesTest extends TestCase {
 		self::record_installed_packages( $this->vendor_dir, array( 'name' => 'acme/project' ) + $root_links, $packages );
 	}
 
-	/**
-	 * @param array<string, mixed> $links
-	 *
-	 * @return array<string, mixed>
-	 */
 	protected static function package( string $name, array $links = array() ): array {
 		return $links + array(
 			'name'         => $name,

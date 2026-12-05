@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class ReleaseWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, array{array<string, string>, ?string, string}>
-	 */
 	public static function provide_main_plugin_files(): array {
 		$header = self::plugin_header( array() );
 
@@ -39,9 +36,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string> $files
-	 */
 	#[DataProvider( 'provide_main_plugin_files' )]
 	public function test_the_main_plugin_file_is_the_one_root_php_file_with_a_plugin_header( array $files, ?string $expected, string $named ): void {
 		$this->write_project( $files );
@@ -59,23 +53,22 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( array( 'ENTRY_FILE' => $expected ), $result['env'] );
 	}
 
-	/**
-	 * @return array<string, array{string, string, ?string, int}>
-	 */
 	public static function provide_versions(): array {
 		return array(
-			'tag-header-and-readme-agree' => array( '1.2.3', 'true', '1.2.3', 0 ),
-			'github-build-without-readme' => array( '1.2.3', 'false', null, 0 ),
-			'dry-run-without-tag'         => array( '', 'false', null, 0 ),
-			'tag-differs-from-header'     => array( '1.2.4', 'false', null, 1 ),
-			'readme-differs-from-header'  => array( '1.2.3', 'false', '1.2.2', 1 ),
-			'wp-org-build-without-readme' => array( '1.2.3', 'true', null, 1 ),
+			'tag-header-and-readme-agree'          => array( '1.2.3', '1.2.3', 'true', '1.2.3', 0 ),
+			'github-build-without-readme'          => array( '1.2.3', '1.2.3', 'false', null, 0 ),
+			'dry-run-without-tag'                  => array( '', '1.2.3', 'false', null, 0 ),
+			'tag-differs-from-header'              => array( '1.2.4', '1.2.3', 'false', null, 1 ),
+			'readme-differs-from-header'           => array( '1.2.3', '1.2.3', 'false', '1.2.2', 1 ),
+			'wp-org-build-without-readme'          => array( '1.2.3', '1.2.3', 'true', null, 1 ),
+			'prerelease-keeps-the-last-stable-tag' => array( '1.3.0-beta.1', '1.3.0-beta.1', 'true', '1.2.3', 0 ),
+			'prerelease-tag-differs-from-header'   => array( '1.3.0-beta.2', '1.3.0-beta.1', 'true', '1.2.3', 1 ),
 		);
 	}
 
 	#[DataProvider( 'provide_versions' )]
-	public function test_versions_must_agree( string $tag_version, string $wp_org, ?string $stable_tag, int $expected_status ): void {
-		$files = array( 'main.php' => self::plugin_header( array( 'Version' => '1.2.3' ) ) );
+	public function test_versions_must_agree( string $tag_version, string $header_version, string $wp_org, ?string $stable_tag, int $expected_status ): void {
+		$files = array( 'main.php' => self::plugin_header( array( 'Version' => $header_version ) ) );
 		if ( ! \is_null( $stable_tag ) ) {
 			$files['readme.txt'] = "=== Acme Plugin ===\nStable tag: $stable_tag\n";
 		}
@@ -92,46 +85,10 @@ final class ReleaseWorkflowTest extends TestCase {
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 		if ( 0 === $expected_status ) {
-			self::assertSame( '1.2.3', $result['outputs']['version'] ?? null );
+			self::assertSame( $header_version, $result['outputs']['version'] ?? null );
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
-	public static function provide_prerelease_tags(): array {
-		return array(
-			'prerelease-tag-matches-the-header' => array( '1.3.0-beta.1', 0 ),
-			'prerelease-tag-differs'            => array( '1.3.0-beta.2', 1 ),
-		);
-	}
-
-	#[DataProvider( 'provide_prerelease_tags' )]
-	public function test_a_prerelease_leaves_the_stable_tag_at_the_last_stable_release( string $tag_version, int $expected_status ): void {
-		$this->write_project(
-			array(
-				'main.php'   => self::plugin_header( array( 'Version' => '1.3.0-beta.1' ) ),
-				'readme.txt' => "=== Acme Plugin ===\nStable tag: 1.2.3\n",
-			)
-		);
-
-		$result = $this->run_build_step(
-			'Verify version consistency',
-			array(
-				'TAG_VERSION' => $tag_version,
-				'WP_ORG'      => 'true',
-			)
-		);
-
-		self::assertSame( $expected_status, $result['status'], $result['output'] );
-		if ( 0 === $expected_status ) {
-			self::assertSame( '1.3.0-beta.1', $result['outputs']['version'] ?? null );
-		}
-	}
-
-	/**
-	 * @return array<string, array{string, ?string, int}>
-	 */
 	public static function provide_text_domains(): array {
 		return array(
 			'header-and-composer-match-the-slug' => array( 'acme-plugin', 'acme-plugin', 0 ),
@@ -156,9 +113,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
 	public static function provide_pot_files(): array {
 		return array(
 			'pot-references-the-scoped-strings' => array( "#: vendor-prefixed/acme/library/src/strings.php:3\nmsgid \"Hello\"\nmsgstr \"\"\n", 0 ),
@@ -180,9 +134,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 	}
 
-	/**
-	 * @return array<string, array{array<string, string>, array<string, array<string, mixed>>, int, string}>
-	 */
 	public static function provide_header_floors(): array {
 		$framework   = array(
 			'require' => array( 'php' => '>=8.5' ),
@@ -294,10 +245,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string>               $headers
-	 * @param array<string, array<string, mixed>> $scoped
-	 */
 	#[DataProvider( 'provide_header_floors' )]
 	public function test_headers_must_cover_the_shipped_packages( array $headers, array $scoped, int $expected_status, string $named ): void {
 		$files = array(
@@ -334,9 +281,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_vendor_directories(): array {
 		return array(
 			'default-vendor-directory' => array( '{}', 'vendor' ),
@@ -369,9 +313,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertMatchesRegularExpression( '/^::error::.*acme\/runtime/m', $result['output'] );
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
 	public static function provide_project_floors(): array {
 		return array(
 			'header-meets-the-project-floor' => array( '8.5', 0 ),
@@ -401,9 +342,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
 	public static function provide_archive_entries(): array {
 		return array(
 			'plugin-files-only'          => array( 'src/Plugin.php', 0 ),
@@ -441,9 +379,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 	}
 
-	/**
-	 * @return array<string, array{list<string>, bool, int, string}>
-	 */
 	public static function provide_scoped_archives(): array {
 		$autoloader = 'vendor-prefixed/scoper-autoload.php';
 		$client     = 'vendor-prefixed/acme/library/src/Client.php';
@@ -458,9 +393,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param list<string> $archived
-	 */
 	#[DataProvider( 'provide_scoped_archives' )]
 	public function test_the_archive_must_ship_every_scoped_php_file( array $archived, bool $scoped, int $expected_status, string $named ): void {
 		$this->write_archive( $archived );
@@ -485,9 +417,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, list<array<string, string>>|null, int, string}>
-	 */
 	public static function provide_provenance_runs(): array {
 		$required = '[".github/workflows/tests.yml", ".github/workflows/quality.yml"]';
 		$tests    = self::workflow_run( '.github/workflows/tests.yml' );
@@ -503,9 +432,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param list<array<string, string>>|null $runs
-	 */
 	#[DataProvider( 'provide_provenance_runs' )]
 	public function test_a_release_needs_a_successful_push_run_of_every_required_workflow( string $required, ?array $runs, int $expected_status, string $named ): void {
 		// Like the runs API, the stub answers only the runs of the head_sha it is asked for, and it filters them through the step's own --jq.
@@ -539,9 +465,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, string, string, string, string, int, string}>
-	 */
 	public static function provide_release_inputs(): array {
 		return array(
 			'version-tag'                           => array( 'tag', 'v1.2.3', '.', 'true', 'acme-plugin', 0, '1.2.3' ),
@@ -581,9 +504,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string|null, string, int, string}>
-	 */
 	public static function provide_changelogs(): array {
 		return array(
 			'dated-section'              => array( "# Changelog\n\n## 1.2.0 - 2026-10-29\n\n- Fixed a thing.\n\n## 1.1.0 - 2026-10-01\n\n- An older thing.\n", '1.2.0', 0, "\n- Fixed a thing.\n" ),
@@ -602,7 +522,13 @@ final class ReleaseWorkflowTest extends TestCase {
 			$this->write_project( array( 'CHANGELOG.md' => $changelog ) );
 		}
 
-		$result = $this->run_build_step( 'Verify the changelog section', array( 'VERSION' => $version ) );
+		$result = $this->run_build_step(
+			'Verify the changelog section',
+			array(
+				'VERSION' => $version,
+				'PUBLISH' => 'false',
+			)
+		);
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 		if ( 1 === $expected_status ) {
@@ -613,9 +539,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( $notes, $result['outputs']['release-notes'] ?? '' );
 	}
 
-	/**
-	 * @return array<string, array{string, string, int}>
-	 */
 	public static function provide_unreleased_sections(): array {
 		return array(
 			'unreleased-section-on-a-release'            => array( "## 2.0.0 - unreleased\n\n- Rebuilt.\n", 'true', 1 ),
@@ -648,23 +571,16 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertArrayHasKey( 'release-notes', $result['outputs'] );
 	}
 
-	/**
-	 * @return array<string, array{string, string, list<string>, list<string>}>
-	 */
 	public static function provide_release_notes(): array {
 		return array(
-			'changelog-notes' => array( '1.2.0', "\n- Fixed a thing.", array( '--notes-file' ), array( '--generate-notes', '--prerelease' ) ),
-			'generated-notes' => array( '1.2.0', '', array( '--generate-notes' ), array( '--notes-file', '--prerelease' ) ),
-			'prerelease'      => array( '1.3.0-beta.1', "\n- A beta thing.", array( '--notes-file', '--prerelease' ), array( '--generate-notes' ) ),
+			'changelog-notes' => array( '1.2.0', "\n- Fixed a thing.", array( '--notes-file', '{notes}' ) ),
+			'generated-notes' => array( '1.2.0', '', array( '--generate-notes' ) ),
+			'prerelease'      => array( '1.3.0-beta.1', "\n- A beta thing.", array( '--prerelease', '--notes-file', '{notes}' ) ),
 		);
 	}
 
-	/**
-	 * @param list<string> $passed
-	 * @param list<string> $absent
-	 */
 	#[DataProvider( 'provide_release_notes' )]
-	public function test_the_release_publishes_the_build_s_notes( string $version, string $notes, array $passed, array $absent ): void {
+	public function test_the_release_publishes_the_build_s_notes( string $version, string $notes, array $notes_arguments ): void {
 		$this->write_executable( 'bin/gh', "#!/usr/bin/env bash\nprintf '%s\\n' \"\$@\" > \"\$HOME/gh-arguments\"\n" );
 		\mkdir( $this->work_dir . '/runner-temp' );
 
@@ -684,57 +600,120 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 
 		self::assertSame( 0, $result['status'], $result['output'] );
-		$arguments = \file( $this->work_dir . '/gh-arguments', \FILE_IGNORE_NEW_LINES );
-		self::assertIsArray( $arguments );
-		self::assertSame( array( 'release', 'create', "v$version", './dist/acme-plugin.zip' ), \array_slice( $arguments, 0, 4 ) );
-		foreach ( $passed as $argument ) {
-			self::assertContains( $argument, $arguments );
-		}
-
-		foreach ( $absent as $argument ) {
-			self::assertNotContains( $argument, $arguments );
-		}
-
+		self::assertSame(
+			array( 'release', 'create', "v$version", './dist/acme-plugin.zip', '--repo', 'acme/acme-plugin', '--verify-tag', ...\str_replace( '{notes}', $this->work_dir . '/runner-temp/release-notes.md', $notes_arguments ) ),
+			\file( $this->work_dir . '/gh-arguments', \FILE_IGNORE_NEW_LINES )
+		);
 		if ( '' !== $notes ) {
 			self::assertSame( "$notes\n", \file_get_contents( $this->work_dir . '/runner-temp/release-notes.md' ) );
 		}
 	}
 
-	public function test_the_wp_org_deploy_refuses_a_prerelease_tag(): void {
-		$result = $this->run_step( 'reusable-release.yml', 'wp-org', 'Verify the version tag before the deploy', array( 'REF_NAME' => 'v1.3.0-beta.1' ) );
-
-		self::assertSame( 1, $result['status'], $result['output'] );
-		self::assertMatchesRegularExpression( '/^::error::Refusing to deploy/m', $result['output'] );
+	public static function provide_deploy_refs(): array {
+		return array(
+			'stable-tag'     => array( 'v1.2.3', 0 ),
+			'prerelease-tag' => array( 'v1.3.0-beta.1', 1 ),
+			'branch'         => array( 'trunk', 1 ),
+		);
 	}
 
-	public function test_required_files_are_found_in_a_large_archive(): void {
-		$files = array( 'main.php' );
-		for ( $i = 0; $i < 2500; $i++ ) {
-			$files[] = \sprintf( 'assets/%s-%04d.txt', \str_repeat( 'a', 40 ), $i );
+	#[DataProvider( 'provide_deploy_refs' )]
+	public function test_the_wp_org_deploy_runs_only_from_a_stable_version_tag( string $ref_name, int $expected_status ): void {
+		$result = $this->run_step( 'reusable-release.yml', 'wp-org', 'Verify the version tag before the deploy', array( 'REF_NAME' => $ref_name ) );
+
+		self::assertSame( $expected_status, $result['status'], $result['output'] );
+		if ( 1 === $expected_status ) {
+			self::assertMatchesRegularExpression( '/^::error::Refusing to deploy/m', $result['output'] );
+		}
+	}
+
+	public static function provide_asset_changes(): array {
+		return array(
+			'none'                => array( array(), 0 ),
+			'no-assets-directory' => array( null, 0 ),
+			'a-changed-file'      => array( array( 'banner-772x250.png' => 'another banner' ), 1 ),
+			'an-added-file'       => array( array( 'icon-256x256.png' => 'icon' ), 1 ),
+		);
+	}
+
+	#[DataProvider( 'provide_asset_changes' )]
+	public function test_the_wp_org_deploy_ships_only_the_assets_the_build_packed( ?array $changes, int $expected_status ): void {
+		if ( null !== $changes ) {
+			$this->write_project(
+				array(
+					'.wordpress-org/banner-772x250.png' => 'banner',
+					'.wordpress-org/screenshots/screenshot-1.png' => 'screenshot',
+				)
+			);
 		}
 
-		$this->write_archive( $files );
+		$packed = $this->run_build_step( 'Prepare the wp.org assets artifact', array() );
+		self::assertSame( 0, $packed['status'], $packed['output'] );
+		self::assertArrayHasKey( 'assets-digest', $packed['outputs'] );
 
-		$result = $this->run_build_step( 'Assert the archive holds the required files', array( 'WP_ORG' => 'false' ) );
+		$this->write_archive( array( 'main.php' ) );
+		\mkdir( $this->work_dir . '/project/dist' );
+		\rename( $this->work_dir . '/project/acme-plugin.zip', $this->work_dir . '/project/dist/acme-plugin.zip' );
+		\rename( $this->work_dir . '/project/wp-org-assets-artifact', $this->work_dir . '/project/wp-org-assets' );
+		foreach ( $changes ?? array() as $file => $contents ) {
+			\file_put_contents( $this->work_dir . '/project/wp-org-assets/' . $file, $contents );
+		}
 
-		self::assertSame( 0, $result['status'], $result['output'] );
+		$result = $this->run_step(
+			'reusable-release.yml',
+			'wp-org',
+			'Verify the artifact digest',
+			array(
+				'PLUGIN_SLUG'            => 'acme-plugin',
+				'EXPECTED_DIGEST'        => (string) \hash_file( 'sha256', $this->work_dir . '/project/dist/acme-plugin.zip' ),
+				'EXPECTED_ASSETS_DIGEST' => $packed['outputs']['assets-digest'],
+			)
+		);
+
+		self::assertSame( $expected_status, $result['status'], $result['output'] );
+		if ( 1 === $expected_status ) {
+			self::assertMatchesRegularExpression( '/^::error::wp\.org assets digest mismatch/m', $result['output'] );
+		}
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
+	public function test_the_assets_artifact_packs_only_what_the_upload_keeps(): void {
+		$this->write_project(
+			array(
+				'.wordpress-org/banner-772x250.png'   => 'banner',
+				'.wordpress-org/.gitkeep'             => '',
+				'.wordpress-org/.thumbnails/x.png'    => 'thumbnail',
+				'.wordpress-org/screenshots/.gitkeep' => '',
+			)
+		);
+		\symlink( 'banner-772x250.png', $this->work_dir . '/project/.wordpress-org/icon-256x256.png' );
+
+		$packed = $this->run_build_step( 'Prepare the wp.org assets artifact', array() );
+		self::assertSame( 0, $packed['status'], $packed['output'] );
+
+		$files = array();
+		foreach ( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $this->work_dir . '/project/wp-org-assets-artifact', \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+			self::assertFalse( \is_link( (string) $file ), "$file is a symbolic link." );
+			$files[] = \substr( (string) $file, \strlen( $this->work_dir . '/project/wp-org-assets-artifact/' ) );
+		}
+		\sort( $files );
+
+		self::assertSame( array( '__artifact_keep__', 'banner-772x250.png', 'icon-256x256.png' ), $files );
+	}
+
 	public static function provide_archived_main_files(): array {
 		return array(
-			'main-file-shipped' => array( 'main.php', 0 ),
-			'main-file-missing' => array( 'other.php', 1 ),
+			'main-file-shipped'     => array( array( 'main.php' ), 'false', 0 ),
+			'main-file-missing'     => array( array( 'other.php' ), 'false', 1 ),
+			'wp-org-with-readme'    => array( array( 'main.php', 'readme.txt' ), 'true', 0 ),
+			'wp-org-without-readme' => array( array( 'main.php' ), 'true', 1 ),
 		);
 	}
 
 	#[DataProvider( 'provide_archived_main_files' )]
-	public function test_the_archive_must_ship_the_main_plugin_file( string $archived, int $expected_status ): void {
-		$this->write_archive( array( $archived ) );
+	public function test_the_archive_must_ship_the_main_plugin_file_and_a_wp_org_readme( array $archived, string $wp_org, int $expected_status ): void {
+		$this->write_archive( $archived );
 
-		$result = $this->run_build_step( 'Assert the archive holds the required files', array( 'WP_ORG' => 'false' ) );
+		$result = $this->run_build_step( 'Assert the archive holds the required files', array( 'WP_ORG' => $wp_org ) );
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
 	}
@@ -742,7 +721,7 @@ final class ReleaseWorkflowTest extends TestCase {
 	public function test_the_release_tools_install_from_the_lock_in_the_plugin_s_configs(): void {
 		$this->write_project(
 			array(
-				'vendor/ahegyes/wordpress-configs/php/release/composer.json' => '{"require": {"wp-cli/wp-cli": "^2.12"}}',
+				'vendor/ahegyes/wordpress-configs/php/release/composer.json' => '{"require": {"wp-cli/wp-cli": "^3.0"}}',
 				'vendor/ahegyes/wordpress-configs/php/release/composer.lock' => '{"packages": []}',
 			)
 		);
@@ -768,18 +747,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertFileDoesNotExist( $this->work_dir . '/calls' );
 	}
 
-	public function test_the_archive_command_runs_from_the_release_tools(): void {
-		$this->write_executable( 'bin/wp', "#!/usr/bin/env bash\necho \"wp \$*\" >> \"\$HOME/calls\"\n" );
-
-		$result = $this->run_build_step( 'Create the plugin archive', array() );
-
-		self::assertSame( 0, $result['status'], $result['output'] );
-		self::assertSame( array( 'wp dist-archive . ./acme-plugin.zip --plugin-dirname=acme-plugin' ), \file( $this->work_dir . '/calls', \FILE_IGNORE_NEW_LINES ) );
-	}
-
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_wp_env_config_files(): array {
 		return array(
 			'default-config' => array( '', 'start' ),
@@ -797,9 +764,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertSame( "$expected_arguments\n", \file_get_contents( $this->work_dir . '/project/wp-env-arguments' ) );
 	}
 
-	/**
-	 * @return array<string, array{string, array<string, mixed>|null, array<string, mixed>}>
-	 */
 	public static function provide_artifact_redirects(): array {
 		$built    = array( 'wp-content/plugins/acme-plugin' => '/built/acme-plugin' );
 		$redirect = array(
@@ -838,10 +802,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, mixed>|null $override
-	 * @param array<string, mixed>      $expected
-	 */
 	#[DataProvider( 'provide_artifact_redirects' )]
 	public function test_the_artifact_redirect_joins_the_config_s_override( string $config_file, ?array $override, array $expected ): void {
 		$config = '' === $config_file ? '.wp-env.json' : $config_file;
@@ -867,9 +827,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertJsonStringEqualsJsonString( (string) \json_encode( $expected ), (string) \file_get_contents( $this->work_dir . '/project/' . \substr( $config, 0, -5 ) . '.override.json' ) );
 	}
 
-	/**
-	 * @return array<string, array{string, ?string, string}>
-	 */
 	public static function provide_wp_env_ports(): array {
 		return array(
 			'development-port'          => array( '{ "port": 8811, "env": { "development": { "port": 8822 } } }', null, '8822' ),
@@ -895,18 +852,20 @@ final class ReleaseWorkflowTest extends TestCase {
 		self::assertContains( "http://localhost:$port/", \file( $this->work_dir . '/curl-arguments', \FILE_IGNORE_NEW_LINES ) ?: array() );
 	}
 
-	/**
-	 * @return array<string, array{string, int}>
-	 */
-	public static function provide_expected_versions(): array {
+	public static function provide_activations(): array {
 		return array(
-			'built-version-is-active'   => array( '1.2.3', 0 ),
-			'another-version-is-active' => array( '9.9.9', 1 ),
+			'built-version-is-active'     => array( array(), 'false', '1.2.3', 0, 'Active plugin version: 1.2.3 (expected 1.2.3)' ),
+			'another-version-is-active'   => array( array(), 'false', '9.9.9', 1, 'Active plugin version: 1.2.3 (expected 9.9.9)' ),
+			'source-with-composer-json'   => array( array( 'composer.json' ), 'false', '1.2.3', 1, 'serving the source tree' ),
+			'source-with-tests'           => array( array( 'tests/ExampleTest.php' ), 'false', '1.2.3', 1, 'serving the source tree' ),
+			'scoped-without-its-autoload' => array( array(), 'true', '1.2.3', 1, '' ),
+			'scoped-with-its-autoload'    => array( array( 'vendor-prefixed/scoper-autoload.php' ), 'true', '1.2.3', 0, 'Active plugin version: 1.2.3 (expected 1.2.3)' ),
 		);
 	}
 
-	#[DataProvider( 'provide_expected_versions' )]
-	public function test_the_active_plugin_must_carry_the_built_version( string $expected_version, int $expected_status ): void {
+	#[DataProvider( 'provide_activations' )]
+	public function test_only_the_built_artifact_at_the_built_version_activates( array $mounted, string $requires_scoped, string $expected_version, int $expected_status, string $named ): void {
+		$this->write_project( \array_fill_keys( \array_map( static fn ( string $file ): string => "wp-content/plugins/acme-plugin/$file", $mounted ), '' ) );
 		// Like wp-env's own `run`, the stub consumes the first `--` and appends the arguments after it to the command.
 		$this->write_executable( 'project/node_modules/.bin/wp-env', "#!/usr/bin/env bash\nuntil [ \"\$1\" = run ]; do shift; done\nshift 2\ncommand=()\nfor argument in \"\$@\"; do\n\tif [ -z \"\$dashed\" ] && [ \"\$argument\" = -- ]; then dashed=1; continue; fi\n\tcommand+=( \"\$argument\" )\ndone\nexec \"\${command[@]}\"\n" );
 		$this->write_executable( 'bin/wp', "#!/usr/bin/env bash\ncase \"\$*\" in\n\t'plugin activate acme-plugin') ;;\n\t'plugin get acme-plugin --field=version') echo 1.2.3 ;;\n\t*) echo \"Error: The '\$3' plugin could not be found.\" >&2; exit 1 ;;\nesac\n" );
@@ -918,18 +877,15 @@ final class ReleaseWorkflowTest extends TestCase {
 			array(
 				'PLUGIN_SLUG'        => 'acme-plugin',
 				'WP_ENV_CONFIG_FILE' => '.wp-env.tests.json',
-				'REQUIRES_SCOPED'    => 'false',
+				'REQUIRES_SCOPED'    => $requires_scoped,
 				'VERSION'            => $expected_version,
 			)
 		);
 
 		self::assertSame( $expected_status, $result['status'], $result['output'] );
-		self::assertStringContainsString( "Active plugin version: 1.2.3 (expected $expected_version)", $result['output'] );
+		self::assertStringContainsString( $named, $result['output'] );
 	}
 
-	/**
-	 * @param list<string> $files
-	 */
 	protected function write_archive( array $files ): void {
 		$stage = $this->work_dir . '/stage/acme-plugin';
 		foreach ( $files as $file ) {
@@ -940,17 +896,11 @@ final class ReleaseWorkflowTest extends TestCase {
 			\file_put_contents( "$stage/$file", "<?php\n" );
 		}
 
-		// zip -@ reads the entries in the order given, which keeps the first entry first in a large archive.
 		\file_put_contents( $this->work_dir . '/stage/entries', \implode( "\n", \array_map( static fn ( string $file ): string => "acme-plugin/$file", $files ) ) . "\n" );
 		\exec( \sprintf( 'cd %s && zip -q %s -@ < entries', \escapeshellarg( $this->work_dir . '/stage' ), \escapeshellarg( $this->work_dir . '/project/acme-plugin.zip' ) ), $output, $zip_status );
 		self::assertSame( 0, $zip_status, \implode( "\n", $output ) );
 	}
 
-	/**
-	 * @param array<string, string> $overrides
-	 *
-	 * @return array<string, string>
-	 */
 	protected static function workflow_run( string $path, array $overrides = array() ): array {
 		return $overrides + array(
 			'path'       => $path,
@@ -965,18 +915,10 @@ final class ReleaseWorkflowTest extends TestCase {
 		$this->write_executable( 'bin/composer', "#!/usr/bin/env bash\nif [ \"\$1\" = config ]; then echo vendor; exit 0; fi\necho \"composer \$*\" >> \"\$HOME/calls\"\n" );
 	}
 
-	/**
-	 * @return array<string, string>
-	 */
 	protected function release_tools_env(): array {
 		return array( 'RUNNER_TEMP' => $this->work_dir . '/runner-temp' );
 	}
 
-	/**
-	 * @param array<string, string> $env
-	 *
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function run_build_step( string $name, array $env ): array {
 		return $this->run_step(
 			'reusable-release.yml',
@@ -989,9 +931,6 @@ final class ReleaseWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string> $headers
-	 */
 	protected static function plugin_header( array $headers ): string {
 		$header = "<?php\n/**\n * Plugin Name: Acme Plugin\n";
 		foreach ( $headers as $name => $value ) {

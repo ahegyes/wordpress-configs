@@ -19,7 +19,7 @@ Add the VCS repository and require the package as a development dependency:
 		{ "type": "vcs", "url": "https://github.com/ahegyes/wordpress-configs.git" }
 	],
 	"require-dev": {
-		"ahegyes/wordpress-configs": "dev-trunk"
+		"ahegyes/wordpress-configs": "^2.0"
 	}
 }
 ```
@@ -39,12 +39,12 @@ The root `composer.json` also declares `minimum-stability: dev` with `prefer-sta
 }
 ```
 
-The Node baselines resolve through `node_modules`, so a project that uses them also installs the package with npm, as a Git dependency pinned to a commit SHA:
+The Node baselines resolve through `node_modules`, so a project that uses them also installs the package with npm, as a Git dependency pinned to a release tag:
 
 ```json
 {
 	"devDependencies": {
-		"@ahegyes/wordpress-configs": "git+https://github.com/ahegyes/wordpress-configs.git#<commit-sha>"
+		"@ahegyes/wordpress-configs": "git+https://github.com/ahegyes/wordpress-configs.git#v2.0.0"
 	}
 }
 ```
@@ -56,11 +56,11 @@ Two profiles share `php/quality-assurance/phpcs.base.dist.xml`, which runs the f
 | Profile | File | Lints |
 | --- | --- | --- |
 | Production | `php/quality-assurance/phpcs.dist.xml` | Everything except `tests/` |
-| Tests | `php/quality-assurance/phpcs.tests.dist.xml` | `tests/`, without the docblock and WordPress-runtime sniffs |
+| Tests | `php/quality-assurance/phpcs.tests.dist.xml` | `tests/`, without the docblock sniffs and with relaxations for test code |
 
 The production profile also requires `@return` on every named function and method docblock, `@return void` included, which WordPress-Docs leaves optional; constructors, destructors and docblocks that open with `{@inheritDoc}` need none.
 
-Both profiles skip `bin/`, `vendor/`, `vendor-prefixed/`, `node_modules/` and generated files. The patterns match case-sensitively, so a `src/Vendor/` source directory is still linted. An `index.php` is linted like any other file, except that its file comment may be a `//` line, so a silence-is-golden placeholder stays clean.
+Both profiles skip the paths `php/quality-assurance/phpcs.base.dist.xml` excludes. The patterns match case-sensitively, so a `src/Vendor/` source directory is still linted. An `index.php` is linted like any other file, except that its file comment may be a `//` line, so a silence-is-golden placeholder stays clean.
 
 Create a `phpcs.dist.xml` that extends the production profile and names the project's text domain and prefixes:
 
@@ -88,7 +88,7 @@ Create a `phpcs.dist.xml` that extends the production profile and names the proj
 </ruleset>
 ```
 
-Create a `phpcs.tests.dist.xml` beside it that extends the tests profile, `php/quality-assurance/phpcs.tests.dist.xml`, the same way. Keep the leading `./` in each `ref`. [The scripts contract](docs/scripts-contract.md#phpcs) gives the two lint scripts and the two ways to lower the PHP and WordPress floors the profiles set.
+Create a `phpcs.tests.dist.xml` beside it that extends the tests profile, `php/quality-assurance/phpcs.tests.dist.xml`, the same way. [The scripts contract](docs/scripts-contract.md#phpcs) gives the two lint scripts and the two ways to lower the PHP and WordPress floors the profiles set.
 
 ## PHPStan
 
@@ -96,7 +96,7 @@ Create a `phpcs.tests.dist.xml` beside it that extends the tests profile, `php/q
 
 | File | Holds |
 | --- | --- |
-| `phpstan.base.dist.neon` | The rules that need no WordPress: the level, the missing `#[\Override]` check, the strict-rules settings and the nested vendor exclusions |
+| `phpstan.base.dist.neon` | The rules that need no WordPress |
 | `phpstan.dist.neon` | The base, plus the minimum WordPress version that `johnbillion/wp-compat` checks calls against and the types of documented globals |
 | `phpstan.dist.neon.php` | Opt-in discovery of a plugin's conventional paths |
 
@@ -114,7 +114,7 @@ parameters:
 		- src
 ```
 
-To add a plugin's conventional paths without listing them, include `phpstan.dist.neon.php` as well. It adds `functions-bootstrap.php`, `functions.php`, `uninstall.php`, `src/`, `includes/`, `models/`, `blocks/` and `templates/` when they exist in the directory PHPStan runs from, and scans `vendor-prefixed/` there; the entry file still goes under `paths`.
+To add a plugin's conventional paths without listing them, include `phpstan.dist.neon.php` as well. It adds the plugin's conventional root files and source directories that exist in the directory PHPStan runs from, and scans its `vendor-prefixed/`; the entry file still goes under `paths`.
 
 To analyze code with no WordPress loaded, include `phpstan.base.dist.neon` alone and list `szepeviktor/phpstan-wordpress`, `johnbillion/wp-compat` and `swissspidy/phpstan-no-private` under `extra.phpstan/extension-installer.ignore` in the root `composer.json`, so a WordPress function is an unknown symbol. A WordPress config in the same repository then includes those extensions itself, because PHPStan rejects the minimum WordPress version when wp-compat is not loaded:
 
@@ -125,8 +125,6 @@ includes:
 	- vendor/swissspidy/phpstan-no-private/rules.neon
 	- vendor/ahegyes/wordpress-configs/php/quality-assurance/phpstan.dist.neon
 ```
-
-The package installs `phpstan-deprecation-rules`, `phpstan-strict-rules`, `szepeviktor/phpstan-wordpress` (WordPress signatures and types), `johnbillion/wp-compat` (WordPress version compatibility) and `swissspidy/phpstan-no-private` (private WordPress APIs).
 
 ## Dependency scoping
 
@@ -172,19 +170,19 @@ return ( require __DIR__ . '/vendor/ahegyes/wordpress-configs/php/php-scoper/sco
 
 `postAutoloadDump` scopes only in development mode, so a production install keeps the scoped output it ships; `composer dump-autoload` scopes again by hand.
 
-[The scoping contract](docs/scoping.md) gives the packages a run scopes, what it prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings and per-package recipes.
+[The scoping contract](docs/scoping.md) gives the packages a run scopes, what it prefixes, leaves global and rejects, and how a project declares host stubs, text domains, its own php-scoper settings, and the per-package recipes the run applies.
 
 ## Node baselines
 
-`node/` holds one baseline per tool, which a project extends and overrides. The package declares the tools behind them as `>=` peer dependencies, floored at the versions it is tested against: `@wordpress/scripts`, `@wordpress/eslint-plugin`, `@wordpress/stylelint-config`, `@playwright/test` and `typescript`, whose defaults `node/tsconfig.base.json` builds on. `typescript` stays below 7, because typescript-eslint, which the ESLint base loads, refuses TypeScript 7.
+`node/` holds one baseline per tool, which a project extends and overrides. The package declares the tools behind them as peer dependencies, floored at the versions it is tested against. `typescript` stays below 7, because typescript-eslint, which the ESLint base loads, refuses TypeScript 7.
 
 The package depends on `prettier` as an alias of `wp-prettier`, so a consumer's `wp-scripts format` runs WordPress's fork of Prettier.
 
 | Baseline | Holds |
 | --- | --- |
-| `node/tsconfig.base.json` | TypeScript's strict defaults, tightened for returns and switch cases and set up for code that wp-scripts bundles and `tsc` only type-checks |
-| `node/eslint.config.base.mjs` | `@wordpress/eslint-plugin`'s recommended flat config, with its unit-test and Playwright presets scoped to test globs, and `console.warn` and `console.error` allowed while other console calls warn |
-| `node/stylelint.config.base.js` | `@wordpress/stylelint-config/scss-stylistic`, WordPress's SCSS and formatting rules, with generated trees ignored, `selector-class-pattern` off, and reports on needless, descriptionless and invalid-scope disable comments |
+| `node/tsconfig.base.json` | TypeScript settings for code that wp-scripts bundles and `tsc` only type-checks |
+| `node/eslint.config.base.mjs` | `@wordpress/eslint-plugin`'s recommended flat config, with its test presets scoped to test files |
+| `node/stylelint.config.base.js` | WordPress's SCSS and formatting rules |
 | `node/playwright.config.base.js` | A factory over the `@wordpress/scripts` Playwright config, taking the project's wp-env `port` |
 
 TypeScript extends the base by path:
@@ -196,7 +194,7 @@ TypeScript extends the base by path:
 }
 ```
 
-The tsconfig takes effect only through the project's `tsc` script, conventionally `lint:types`, because wp-scripts builds TypeScript without type-checking it.
+The tsconfig takes effect only through the project's `tsc` script, because wp-scripts builds TypeScript without type-checking it.
 
 ESLint spreads the base:
 
@@ -223,11 +221,11 @@ const baseConfig = require( '@ahegyes/wordpress-configs/node/playwright.config.b
 module.exports = defineConfig( { ...baseConfig, use: { ...baseConfig.use } } );
 ```
 
-The factory reads the specs from `tests/EndToEnd/` and writes artifacts under `tests/.cache/artifacts/`. Its `webServer` runs `npm run wp-env start` on the given port, so a project that starts wp-env through another script spreads `webServer` and sets `command`.
+[The scripts contract](docs/scripts-contract.md#fixed-names) gives the script the factory's web server runs.
 
 ## Reusable workflows
 
-`.github/workflows/reusable-*.yml` holds reusable workflows a project calls with `workflow_call`, pinned to a commit SHA:
+`.github/workflows/reusable-*.yml` holds reusable workflows a project's job calls with `uses:`:
 
 | Workflow | Runs |
 | --- | --- |
@@ -238,18 +236,32 @@ The factory reads the specs from `tests/EndToEnd/` and writes artifacts under `t
 | `reusable-phpunit.yml` | A Composer test script, optionally inside the project's wp-env |
 | `reusable-playwright-e2e.yml` | The Playwright suite against the project's wp-env |
 | `reusable-plugin-check.yml` | WordPress Plugin Check against a built plugin directory |
-| `reusable-release.yml` | Builds, tests and publishes a plugin release on GitHub, with an opt-in wp.org deploy; installs its WP-CLI commands from this package's `php/release/composer.lock`, so the plugin requires this package under `require-dev` |
+| `reusable-release.yml` | Builds, tests and publishes a plugin release on GitHub, with an opt-in wp.org deploy |
 | `reusable-scripts-styles-lint.yml` | The named npm scripts, each a parallel job |
 | `reusable-supply-chain-audit.yml` | `composer audit` and `npm audit` of the committed lockfiles |
 | `reusable-workflow-checks.yml` | actionlint and zizmor over the workflows |
 
-[The workflow reference](docs/workflows.md) gives every input, the permissions a caller grants, and an example call. [The scripts contract](docs/scripts-contract.md) names the scripts and files the workflows expect.
+[The workflow reference](docs/workflows.md) says what each workflow runs and which permissions a caller grants, with an example call. [The scripts contract](docs/scripts-contract.md) names the scripts and files the workflows expect.
 
 ## Distribution and editor files
 
-`.distignore` is the baseline of `wp dist-archive` exclusions: copy it to the project root and extend it with project-specific source paths. `reusable-release.yml` requires the file. It excludes tests, package-manager manifests, CI and IDE files, the agent, contributing and security documents, development configs such as every `phpcs*.xml*` ruleset, and secret material (`.env*`, root-anchored `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `auth.json`).
+`.distignore` is the baseline of `wp dist-archive` exclusions: copy it to the project root and extend it with project-specific source paths.
 
 `.editorconfig` is WordPress core's with three changes: a tab is four columns wide, as PHPCS and Prettier measure it, every YAML extension indents with two spaces, and `*.txt` files keep LF line endings. Every other file, JSON and NEON included, indents with tabs, and Markdown keeps its trailing whitespace.
+
+## Contract and versioning
+
+Releases follow Semantic Versioning on this contract, which stays stable through 2.x, so a change to it ships as the next major:
+
+- each reusable workflow's path, its input names, types, required flags and visible defaults, and its secrets;
+- the script names `reusable-release.yml` runs, as [the scripts contract's "Fixed names"](docs/scripts-contract.md#fixed-names) lists them;
+- the files a project references by path: the PHPCS rulesets, the PHPStan configs and `php/php-scoper/scoper-base.inc.php`;
+- the `ScopePhpDependencies::postAutoloadDump` callback and the `extra` keys it reads;
+- the npm package's `exports`.
+
+A minor release may add new or stricter lint and analysis rules, raise a floor, such as PHPCompatibility's `testVersion`, the minimum WordPress version or Node's `engines`, take a tool's new major, move a default that follows the newest PHP or WordPress release, and add an optional input whose default keeps the current behavior. Symbols tagged `@internal` and the test fixtures are not contract.
+
+A new rule or floor can therefore fail a project's lint on the pull request that takes the release, until the project fixes its code or turns the rule off locally. Move the Composer lock, the npm tag and the workflow pins together, as one pull request, so the tools a project runs locally match the workflows it runs in CI.
 
 ## Development
 

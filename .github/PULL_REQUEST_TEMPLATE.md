@@ -15,9 +15,9 @@
 
 - [ ] Tests added or updated (PHPUnit suites under `tests/Unit/`)
 - [ ] The checks in CONTRIBUTING.md pass locally
-- [ ] If this changes a reusable workflow's inputs/outputs, `docs/workflows.md` is updated to reflect the new contract
-- [ ] If this changes a ruleset, downstream consumer behavior is considered (this repo ships to `dev-trunk` consumers immediately)
+- [ ] Reusable-workflow input changes follow CONTRIBUTING.md
+- [ ] If this changes a ruleset, downstream consumer behavior is considered
 
 ## Breaking changes for downstream consumers
 
-<!-- Required if this PR changes a reusable workflow input, a Composer script signature, or any public-API surface that downstream repos depend on. Otherwise delete this section. -->
+<!-- Required if this PR changes the contract in the README's "Contract and versioning" section. Otherwise delete this section. -->

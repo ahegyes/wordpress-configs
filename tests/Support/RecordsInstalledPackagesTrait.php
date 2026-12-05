@@ -3,10 +3,6 @@
 namespace DeepWebSolutions\Config\Tests\Support;
 
 trait RecordsInstalledPackagesTrait {
-	/**
-	 * @param array<array-key, mixed>       $root
-	 * @param list<array<array-key, mixed>> $packages
-	 */
 	protected static function record_installed_packages( string $vendor_dir, array $root, array $packages ): void {
 		$installed_json = array(
 			'packages'          => $packages,

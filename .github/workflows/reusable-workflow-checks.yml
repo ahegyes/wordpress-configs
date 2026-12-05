@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       extra-workflows:
-        description: 'JSON array of glob patterns naming workflow files outside .github/workflows that actionlint lints beside it, such as ["plugins/*/.github/workflows/*.yml"]. zizmor audits every workflow in the repository already.'
+        description: 'JSON array of glob patterns naming workflow files outside .github/workflows that actionlint lints beside it, such as ["plugins/*/.github/workflows/*.yml"]; a pattern holds no comma. zizmor audits every workflow in the repository already.'
         type: string
         required: false
         default: '[]'
@@ -56,39 +56,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # The code-scanning alerts endpoint answers 403 naming Advanced Security exactly where the SARIF upload would fail, so an unclear answer is retried and then read as unavailable, which only skips the upload.
+          # The code-scanning alerts endpoint answers 403 naming Advanced Security or Code Security exactly where the SARIF upload would fail, and 404 naming no analysis where code scanning is on but empty; any other answer reads as unavailable, which only skips the upload.
           probe_body="${RUNNER_TEMP}/ghas-probe.json"
-          max_attempts=3
-          retry_sleep_seconds=5
-          attempt=1
-          while :; do
-            http_code=$(curl -s --max-time 15 -o "$probe_body" -w '%{http_code}' \
-              -H "Authorization: Bearer ${GH_TOKEN}" \
-              -H "Accept: application/vnd.github+json" \
-              -H "X-GitHub-Api-Version: 2022-11-28" \
-              "https://api.github.com/repos/${REPO}/code-scanning/alerts?per_page=1") || http_code="curl-error"
+          http_code=$(curl -s --retry 2 --retry-all-errors --retry-delay 5 --max-time 15 -o "$probe_body" -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${GITHUB_API_URL}/repos/${REPO}/code-scanning/alerts?per_page=1") || http_code="curl-error"
 
-            if [ "$http_code" = "200" ]; then
-              echo "ghas-available=true" >> "$GITHUB_OUTPUT"
-              break
-            fi
-
-            if [ "$http_code" = "403" ] && grep -q 'Advanced Security must be enabled' "$probe_body" 2>/dev/null; then
-              echo "::notice::GitHub Advanced Security is unavailable on this repository — zizmor still runs and fails on findings; only the Security-tab upload is skipped."
-              echo "ghas-available=false" >> "$GITHUB_OUTPUT"
-              break
-            fi
-
-            if [ "$attempt" -lt "$max_attempts" ]; then
-              attempt=$((attempt + 1))
-              sleep "$retry_sleep_seconds"
-              continue
-            fi
-
-            echo "::warning::GHAS availability probe was ambiguous after $max_attempts attempts (last status '$http_code') — treating GHAS as unavailable; zizmor still runs and fails on findings, so only the Security-tab upload is skipped."
+          if [ "$http_code" = "200" ] || { [ "$http_code" = "404" ] && grep -q 'no analysis found' "$probe_body" 2>/dev/null; }; then
+            echo "ghas-available=true" >> "$GITHUB_OUTPUT"
+          elif [ "$http_code" = "403" ] && grep -Eq '(Advanced|Code) Security must be enabled' "$probe_body" 2>/dev/null; then
+            echo "::notice::GitHub Advanced Security or Code Security is unavailable on this repository — zizmor still runs and fails on findings; only the Security-tab upload is skipped."
             echo "ghas-available=false" >> "$GITHUB_OUTPUT"
-            break
-          done
+          else
+            echo "::warning::GHAS availability probe was ambiguous (status '$http_code') — treating GHAS as unavailable; zizmor still runs and fails on findings, so only the Security-tab upload is skipped."
+            echo "ghas-available=false" >> "$GITHUB_OUTPUT"
+          fi
 
   zizmor:
     name: Run zizmor
@@ -98,10 +82,10 @@ jobs:
     permissions:
       security-events: write
       contents: read
-      actions: read
+      actions: read # The SARIF upload reads the workflow run on a private or internal repository.
     env:
       # Both branches below resolve this release through the action's own version table, so a repository's findings never differ by the branch it takes.
-      ZIZMOR_VERSION: '1.32.0'
+      ZIZMOR_VERSION: '1.33.1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,14 +95,14 @@ jobs:
       - name: Run zizmor
         id: zizmor
         if: needs.detect-ghas.outputs.ghas-available == 'true'
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: ${{ env.ZIZMOR_VERSION }}
 
       # Without Advanced Security, zizmor runs in plain mode, where its own nonzero exit on a finding fails the job.
       - name: Run zizmor without Advanced Security
         if: needs.detect-ghas.outputs.ghas-available == 'false'
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: ${{ env.ZIZMOR_VERSION }}
           advanced-security: false
@@ -129,23 +113,8 @@ jobs:
         env:
           SARIF: ${{ steps.zizmor.outputs.output-file }}
         run: |
-          # Only a SARIF whose result count is one integer is trusted, because a non-integer count would make the comparison error and the check fall through.
-          if [ ! -s "$SARIF" ]; then
-            echo "::error::zizmor produced no SARIF at '$SARIF' — cannot confirm a clean scan."
-            exit 1
-          fi
-          if ! count=$(jq 'if (.runs | type) == "array" then reduce .runs[] as $r (0; . + (($r.results // []) | if type == "array" then length else error("run.results is not an array") end)) else error("not a SARIF document") end' "$SARIF"); then
-            echo "::error::zizmor SARIF at '$SARIF' is missing or malformed — cannot confirm a clean scan."
-            exit 1
-          fi
-          case "$count" in
-            '' | *[!0-9]*)
-              echo "::error::unexpected zizmor finding count '$count' — cannot confirm a clean scan."
-              exit 1
-              ;;
-          esac
-          echo "zizmor reported $count finding(s)."
-          if [ "$count" -ne 0 ]; then
-            echo "::error::zizmor reported $count finding(s) — see the Security tab."
+          # jq fails on a missing, empty or malformed SARIF as it does on a finding, so only one readable report with no results passes.
+          if ! jq -es 'length == 1 and (.[0].runs | type) == "array" and all(.[0].runs[]; .results == [])' "$SARIF" > /dev/null; then
+            echo "::error::zizmor reported findings, or its SARIF at '$SARIF' is unreadable — see the Security tab."
             exit 1
           fi

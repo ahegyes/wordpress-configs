@@ -22,9 +22,6 @@ trait RunsWorkflowStepsTrait {
 		new Filesystem()->remove( $this->work_dir );
 	}
 
-	/**
-	 * @param array<string, string> $files
-	 */
 	protected function write_project( array $files ): void {
 		foreach ( $files as $path => $contents ) {
 			$file = $this->work_dir . '/project/' . $path;
@@ -45,27 +42,41 @@ trait RunsWorkflowStepsTrait {
 		\chmod( $this->work_dir . '/' . $path, 0755 );
 	}
 
-	/**
-	 * @param array<string, string> $env
-	 *
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
-	protected function run_step( string $workflow, string $job, string $name, array $env ): array {
+	protected function stub_curl( string $http_code, string $body ): void {
+		$this->write_executable( 'bin/curl', "#!/usr/bin/env bash\necho \"\$*\" >> \"\$HOME/curl-calls\"\nwhile [ \$# -gt 0 ]; do\n\tcase \"\$1\" in\n\t\t-o) printf '%s' " . \escapeshellarg( $body ) . " > \"\$2\"; shift 2 ;;\n\t\t*) shift ;;\n\tesac\ndone\nprintf '%s' " . \escapeshellarg( $http_code ) . "\n" );
+	}
+
+	protected function curl_calls(): array {
+		return \file( $this->work_dir . '/curl-calls', \FILE_IGNORE_NEW_LINES ) ?: array();
+	}
+
+	protected static function job( string $workflow, string $job ): array {
 		$definition = Yaml::parseFile( __DIR__ . '/../../.github/workflows/' . $workflow );
 		self::assertIsArray( $definition );
 		self::assertIsArray( $definition['jobs'] ?? null );
 		$job_definition = $definition['jobs'][ $job ] ?? null;
 		self::assertIsArray( $job_definition, "No job '$job' in $workflow." );
-		self::assertIsArray( $job_definition['steps'] ?? null );
 
-		$script = null;
-		foreach ( $job_definition['steps'] as $step ) {
+		return $job_definition;
+	}
+
+	protected static function step( array $job, string $name ): array {
+		self::assertIsArray( $job['steps'] ?? null );
+		foreach ( $job['steps'] as $step ) {
 			if ( \is_array( $step ) && ( $step['name'] ?? null ) === $name ) {
-				$script = $step['run'] ?? null;
+				return $step;
 			}
 		}
 
+		self::fail( "No step named '$name'." );
+	}
+
+	protected function run_step( string $workflow, string $job, string $name, array $env ): array {
+		$step   = self::step( self::job( $workflow, $job ), $name );
+		$script = $step['run'] ?? null;
 		self::assertIsString( $script, "No run step named '$name' in job '$job' of $workflow." );
+		self::assertArrayNotHasKey( 'shell', $step );
+		self::assertSame( array(), \array_diff_key( (array) ( $step['env'] ?? array() ), $env ), 'The test must set every variable the step declares.' );
 
 		$log = $this->work_dir . '/step.log';
 		\file_put_contents( $this->work_dir . '/step.sh', $script );

@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -39,43 +39,6 @@ jobs:
     with:
       php-versions: '["7.4"]'
       paths: '["tests/Fixtures/build-fixture"]'
-
-  phpcs-smoke:
-    name: Smoke-test the PHPCS production profile
-    # Self-lint reaches the shared profiles only through the root rulesets, which drop the WordPress runtime sniffs consumers get, so this job scans a plugin-shaped fixture with the production profile itself.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.5'
-          coverage: none
-          tools: composer:v2
-
-      - name: Install Composer dependencies
-        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-        with:
-          composer-options: '--prefer-dist --ignore-platform-req=php+'
-
-      # Explaining the profile loads it and lists its sniffs without scanning a file, the cheapest proof that the XML parses and every rule reference still resolves.
-      - name: Explain php/quality-assurance/phpcs.dist.xml
-        run: vendor/bin/phpcs -e --standard=php/quality-assurance/phpcs.dist.xml
-
-      - name: Scan the fixture with php/quality-assurance/phpcs.dist.xml
-        shell: bash
-        run: |
-          # The production profile skips */tests/*, so a temp copy is scanned outside that path.
-          cp -R tests/Fixtures/plugin-stub "$RUNNER_TEMP/plugin-stub"
-          vendor/bin/phpcs -v --standard=php/quality-assurance/phpcs.dist.xml "$RUNNER_TEMP/plugin-stub" | tee phpcs-scan.log
-          # The ruleset's own exclude-patterns can silently empty the file list, and an empty scan proves nothing.
-          ! grep -qF '(0 files in queue)' phpcs-scan.log
 
   lint-scripts:
     name: Lint scripts

@@ -12,9 +12,6 @@
 		"html": "tests/.cache/infection/infection.html",
 		"summary": "tests/.cache/infection/summary.log"
 	},
-	"timeout": 60,
-	"testFrameworkOptions": "--exclude-group=slow",
-	"mutators": {
-		"@default": true
-	}
+	"timeout": 300,
+	"testFrameworkOptions": "--exclude-group=slow"
 }

@@ -5,11 +5,11 @@ on:
   workflow_call:
     inputs:
       plugin-slug:
-        description: 'Plugin slug: the directory the zip unpacks to, the name of the archive and the POT, and the required Text Domain.'
+        description: 'Plugin slug of lowercase letters, digits and hyphens: the directory the zip unpacks to, the name of the archive and the POT, and the required Text Domain.'
         type: string
         required: true
       project-path:
-        description: 'Path to the project, relative to the repository root. npm ci runs here, so package.json and package-lock.json are required, declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
+        description: 'Path to the project, relative to the repository root, of letters, digits, dots, underscores, hyphens and slashes without a .. segment. Composer and npm install here, so composer.json, requiring ahegyes/wordpress-configs under require-dev, package.json and package-lock.json are required, the npm manifest declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
         type: string
         required: false
         default: '.'
@@ -44,7 +44,7 @@ on:
         required: false
         default: false
       required-workflows:
-        description: 'JSON array of workflow files, relative to the repository root, that must have a successful push run on the released commit.'
+        description: 'Non-empty JSON array of workflow files, relative to the repository root, that must have a successful push run on the released commit.'
         type: string
         required: false
         default: '[".github/workflows/quality.yml", ".github/workflows/tests.yml"]'
@@ -53,6 +53,13 @@ on:
         type: boolean
         required: false
         default: true
+    secrets:
+      SVN_USERNAME:
+        description: 'wp.org SVN username, for wp-org: true. The caller passes it by name, and the deploy reads its value from the calling repository''s wp-org-release environment.'
+        required: false
+      SVN_PASSWORD:
+        description: 'wp.org SVN password, for wp-org: true. The caller passes it by name, and the deploy reads its value from the calling repository''s wp-org-release environment.'
+        required: false
 
 # A group holds one pending run and cancels an older one, so dry runs, which publish nothing, queue apart from the releases.
 concurrency:
@@ -74,6 +81,7 @@ jobs:
       PLUGIN_SLUG: ${{ inputs.plugin-slug }}
       WP_ORG: ${{ inputs.wp-org }}
     outputs:
+      assets-digest: ${{ steps.wp-org-assets.outputs.assets-digest }}
       digest: ${{ steps.archive-digest.outputs.digest }}
       release-notes: ${{ steps.changelog.outputs.release-notes }}
       requires-scoped: ${{ steps.scoping.outputs.requires-scoped }}
@@ -89,7 +97,7 @@ jobs:
         run: |
           tag_version=''
           if [ "$REF_TYPE" = "tag" ]; then
-            if ! printf '%s' "$REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}(-(dev|alpha|beta|rc)(\.(0|[1-9][0-9]*))?)?$'; then
+            if ! [[ "$REF_NAME" =~ ^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}(-(dev|alpha|beta|rc)(\.(0|[1-9][0-9]*))?)?$ ]]; then
               echo "::error::Releases run from version tags only (vMAJOR.MINOR.PATCH, or a prerelease such as vMAJOR.MINOR.PATCH-beta.N with a dev, alpha, beta or rc label, no leading zeros) — got '$REF_NAME'."
               exit 1
             fi
@@ -98,7 +106,7 @@ jobs:
             echo "::error::publish is on, but $REF_TYPE '$REF_NAME' is not a tag — run from a version tag, or turn publish off to run the release without publishing."
             exit 1
           fi
-          if ! printf '%s' "$PLUGIN_SLUG" | grep -Eq '^[a-z0-9-]+$'; then
+          if ! [[ "$PLUGIN_SLUG" =~ ^[a-z0-9-]+$ ]]; then
             echo "::error::plugin-slug must match ^[a-z0-9-]+$ — got '$PLUGIN_SLUG'."
             exit 1
           fi
@@ -145,7 +153,7 @@ jobs:
         run: |
           entry_files=()
           for file in *.php; do
-            if [ -f "$file" ] && head -c 8192 -- "$file" | grep -Eiq '^[[:space:]]*(<\?(php)?)?[[:space:]/*#@]*Plugin Name:[[:space:]]*[^[:space:]]'; then
+            if [ -f "$file" ] && grep -Eiq '^[[:space:]]*(<\?(php)?)?[[:space:]/*#@]*Plugin Name:[[:space:]]*[^[:space:]]' < <(head -c 8192 -- "$file"); then
               entry_files+=("$file")
             fi
           done
@@ -213,10 +221,7 @@ jobs:
         working-directory: ${{ inputs.project-path }}
         run: |
           header_domain=$(sed -nE 's|^[[:space:]/*#@]*Text Domain:[[:space:]]*([^[:space:]]+).*$|\1|p' "$ENTRY_FILE" | head -n 1)
-          composer_domain=''
-          if [ -f composer.json ]; then
-            composer_domain=$(jq -r '.extra["text-domain"] // empty' composer.json)
-          fi
+          composer_domain=$(jq -r '.extra["text-domain"] // empty' composer.json)
           if [ "$header_domain" != "$PLUGIN_SLUG" ] || { [ -n "$composer_domain" ] && [ "$composer_domain" != "$PLUGIN_SLUG" ]; }; then
             echo "::error::The text domain must equal the plugin slug '$PLUGIN_SLUG' — $ENTRY_FILE Text Domain header: '${header_domain:-none}', composer.json extra.text-domain: '${composer_domain:-none}'."
             exit 1
@@ -341,7 +346,7 @@ jobs:
 
           // The project's own manifest states the floor of the plugin's code, and scoped packages ship from vendor-prefixed/ although Composer counts them as development packages.
           $packages = array();
-          $project  = is_file( 'composer.json' ) ? json_decode( (string) file_get_contents( 'composer.json' ), true ) : null;
+          $project  = json_decode( (string) file_get_contents( 'composer.json' ), true );
           if ( is_array( $project ) ) {
               $packages[] = $project;
           }
@@ -522,16 +527,21 @@ jobs:
           retention-days: 30
 
       - name: Prepare the wp.org assets artifact
+        id: wp-org-assets
         if: ${{ inputs.wp-org }}
         working-directory: ${{ inputs.project-path }}
         run: |
           rm -rf wp-org-assets-artifact
           mkdir -p wp-org-assets-artifact
           if [ -d .wordpress-org ]; then
-            cp -R .wordpress-org/. wp-org-assets-artifact/
+            cp -RL .wordpress-org/. wp-org-assets-artifact/
+            # upload-artifact leaves out hidden files and uploads a link as its target, so the artifact and its digest hold only what it uploads.
+            find wp-org-assets-artifact -mindepth 1 -name '.*' -prune -exec rm -rf {} +
           fi
           # A placeholder keeps the artifact non-empty, so the deploy job's download succeeds for a plugin without .wordpress-org/.
           touch wp-org-assets-artifact/__artifact_keep__
+          assets_digest=$(cd wp-org-assets-artifact && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+          echo "assets-digest=$assets_digest" >> "$GITHUB_OUTPUT"
 
       - name: Upload the wp.org assets artifact
         if: ${{ inputs.wp-org }}
@@ -805,10 +815,16 @@ jobs:
       - name: Verify the artifact digest
         env:
           EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+          EXPECTED_ASSETS_DIGEST: ${{ needs.build.outputs.assets-digest }}
         run: |
           actual_digest=$(sha256sum "./dist/$PLUGIN_SLUG.zip" | awk '{print $1}')
           if [ "$actual_digest" != "$EXPECTED_DIGEST" ]; then
             echo "::error::Zip digest mismatch — expected '$EXPECTED_DIGEST', got '$actual_digest'."
+            exit 1
+          fi
+          actual_assets_digest=$(cd ./wp-org-assets && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+          if [ "$actual_assets_digest" != "$EXPECTED_ASSETS_DIGEST" ]; then
+            echo "::error::wp.org assets digest mismatch — expected '$EXPECTED_ASSETS_DIGEST', got '$actual_assets_digest'."
             exit 1
           fi
 
@@ -816,7 +832,11 @@ jobs:
       - name: Verify the version tag before the deploy
         env:
           REF_NAME: ${{ github.ref_name }}
-        run: printf '%s' "$REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$' || { echo "::error::Refusing to deploy from non-version ref '$REF_NAME'."; exit 1; }
+        run: |
+          if ! [[ "$REF_NAME" =~ ^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]; then
+            echo "::error::Refusing to deploy from non-version ref '$REF_NAME'."
+            exit 1
+          fi
 
       - name: Verify the SVN credentials
         env:
@@ -824,7 +844,7 @@ jobs:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
           if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
-            echo "::error::Missing SVN credentials — create environment wp-org-release in the calling repository with secrets SVN_USERNAME and SVN_PASSWORD."
+            echo "::error::Missing SVN credentials — create environment wp-org-release in the calling repository with secrets SVN_USERNAME and SVN_PASSWORD, and pass both by name under the calling job's secrets."
             exit 1
           fi
 
@@ -838,7 +858,7 @@ jobs:
       - name: Prepare the wp.org assets
         run: |
           find ./wp-org-assets -type f -name __artifact_keep__ -delete
-          if ! find ./wp-org-assets -mindepth 1 -print -quit | grep -q .; then
+          if [ -z "$(find ./wp-org-assets -mindepth 1 -print -quit)" ]; then
             rmdir ./wp-org-assets
           fi
 

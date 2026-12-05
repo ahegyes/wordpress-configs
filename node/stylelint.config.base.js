@@ -7,13 +7,13 @@ module.exports = {
 	ignoreFiles: [
 		'vendor/**',
 		'vendor-prefixed/**',
-		'node_modules/**',
 		'**/build/**',
 		'**/*.min.css',
 	],
 	reportDescriptionlessDisables: true,
 	reportInvalidScopeDisables: true,
 	reportNeedlessDisables: true,
+	reportUnscopedDisables: true,
 	rules: {
 		'selector-class-pattern': null,
 	},

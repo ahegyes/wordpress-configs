@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class SupplyChainAuditWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, array{string}>
-	 */
 	public static function provide_fail_on_findings(): array {
 		return array(
 			'advisory-mode' => array( 'false' ),
@@ -27,13 +24,6 @@ final class SupplyChainAuditWorkflowTest extends TestCase {
 		self::assertMatchesRegularExpression( '/^::error::.*acme\/compromised/m', $result['output'] );
 	}
 
-	public function test_advisory_mode_reports_advisories_without_failing(): void {
-		$result = $this->audit( 'advisory.json', 'false' );
-
-		self::assertSame( 0, $result['status'], $result['output'] );
-		self::assertMatchesRegularExpression( '/^::warning::/m', $result['output'] );
-	}
-
 	#[DataProvider( 'provide_fail_on_findings' )]
 	public function test_composer_audit_reports_an_unreadable_report( string $fail_on_findings ): void {
 		$result = $this->audit( null, $fail_on_findings );
@@ -42,29 +32,27 @@ final class SupplyChainAuditWorkflowTest extends TestCase {
 		self::assertMatchesRegularExpression( '/^::error::composer audit failed before producing a valid findings report\.$/m', $result['output'] );
 	}
 
-	public function test_failing_mode_fails_on_advisories(): void {
-		$result = $this->audit( 'advisory.json', 'true' );
-
-		self::assertNotSame( 0, $result['status'], $result['output'] );
+	public static function provide_composer_reports(): array {
+		return array(
+			'advisory-in-advisory-mode' => array( 'advisory.json', 'false', 0 ),
+			'advisory-in-failing-mode'  => array( 'advisory.json', 'true', 1 ),
+			'cooldown-in-advisory-mode' => array( 'cooldown.json', 'false', 0 ),
+			'cooldown-in-failing-mode'  => array( 'cooldown.json', 'true', 1 ),
+		);
 	}
 
-	public function test_advisory_mode_reports_a_package_in_its_cooldown_without_failing(): void {
-		$result = $this->audit( 'cooldown.json', 'false' );
+	#[DataProvider( 'provide_composer_reports' )]
+	public function test_composer_audit_fails_on_findings_only_in_failing_mode( string $fixture, string $fail_on_findings, int $expected_status ): void {
+		$result = $this->audit( $fixture, $fail_on_findings );
 
-		self::assertSame( 0, $result['status'], $result['output'] );
-		self::assertMatchesRegularExpression( '/^::warning::/m', $result['output'] );
+		self::assertSame( $expected_status, $result['status'], $result['output'] );
+		if ( 0 === $expected_status ) {
+			self::assertMatchesRegularExpression( '/^::warning::/m', $result['output'] );
+		} else {
+			self::assertDoesNotMatchRegularExpression( '/^::error::/m', $result['output'] );
+		}
 	}
 
-	public function test_failing_mode_fails_on_a_package_in_its_cooldown_as_a_finding(): void {
-		$result = $this->audit( 'cooldown.json', 'true' );
-
-		self::assertNotSame( 0, $result['status'], $result['output'] );
-		self::assertDoesNotMatchRegularExpression( '/^::error::/m', $result['output'] );
-	}
-
-	/**
-	 * @return array<string, array{string, int, string, int, string}>
-	 */
 	public static function provide_npm_reports(): array {
 		$findings = '{"metadata": {"vulnerabilities": {"info": 0, "low": 1, "moderate": 0, "high": 0, "critical": 0, "total": 1}}}';
 
@@ -98,9 +86,6 @@ final class SupplyChainAuditWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function audit( ?string $fixture, string $fail_on_findings ): array {
 		$report = \is_null( $fixture ) ? '/dev/null' : __DIR__ . '/../Fixtures/composer-audit/' . $fixture;
 		$this->write_executable( 'bin/composer', "#!/usr/bin/env bash\ncat " . \escapeshellarg( $report ) . "\nexit 1\n" );
