@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       extra-workflows:
-        description: 'JSON array of glob patterns naming workflow files outside .github/workflows that actionlint lints beside it, such as ["plugins/*/.github/workflows/*.yml"]. zizmor audits every workflow in the repository already.'
+        description: 'JSON array of glob patterns naming workflow files outside .github/workflows that actionlint lints beside it, such as ["plugins/*/.github/workflows/*.yml"]; a pattern holds no comma. zizmor audits every workflow in the repository already.'
         type: string
         required: false
         default: '[]'

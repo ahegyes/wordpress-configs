@@ -8,7 +8,7 @@ on:
         type: string
         required: true
       plugin-slug:
-        description: 'Plugin slug: the directory the build is mounted as, which Plugin Check reports under and compares the headers against.'
+        description: 'Plugin slug of lowercase letters, digits and hyphens: the directory the build is mounted as, which Plugin Check reports under and compares the headers against.'
         type: string
         required: true
       php-version:

@@ -1,6 +1,6 @@
 # Reusable workflows
 
-This document is the reference for the reusable workflows in `.github/workflows/reusable-*.yml`: what each one runs, its `workflow_call` inputs, and the permissions a caller grants. Each input's `description:` in the workflow file is the authoritative wording; the tables below summarize it.
+This document describes the reusable workflows in `.github/workflows/reusable-*.yml`: what each one runs and the permissions a caller grants. Each workflow's inputs, with their types, defaults and descriptions, are in its `on.workflow_call.inputs` block, which each heading links to.
 
 A caller references a workflow by its full commit SHA, because zizmor, which Workflow Checks runs, rejects any `uses:` reference that is not pinned to a commit SHA:
 
@@ -19,13 +19,9 @@ A reusable workflow cannot elevate above the caller's token, so a caller grants 
 - **Composer.** Installs pass `--ignore-platform-req=php+`, which ignores only the PHP upper bound, so a PHP newer than a package declares still installs while extension requirements and floors stay checked.
 - **Matrix inputs.** A JSON-array input that fans out into a matrix (`scripts`, `php-versions`, `languages`) must be non-empty: an empty array would expand to zero jobs and report success.
 
-## block.json schema check — `reusable-block-json-check.yml`
+## block.json schema check — [`reusable-block-json-check.yml`](../.github/workflows/reusable-block-json-check.yml)
 
 Finds every `block.json` under the project path, skipping the `node_modules/` and `vendor/` directories at its top level, and validates each against the trunk schema from `schemas.wp.org`. It succeeds with a message when it finds none. The validator is the ajv-cli that `node/block-json/package-lock.json` locks, checked out from this workflow's own commit of configs, whose `overrides` keep its `fast-json-patch` at the release that fixes its prototype-pollution advisory.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
 
 The caller grants `contents: read`.
 
@@ -37,13 +33,9 @@ jobs:
     uses: ahegyes/wordpress-configs/.github/workflows/reusable-block-json-check.yml@<sha>
 ```
 
-## CodeQL — `reusable-codeql.yml`
+## CodeQL — [`reusable-codeql.yml`](../.github/workflows/reusable-codeql.yml)
 
 Runs CodeQL initialization and analysis as one matrix job per language. CodeQL has no PHP analyzer; PHPStan covers PHP. A probe of the code-scanning API first skips the analysis where GitHub Advanced Security or Code Security is off, as on a private repository without either, and runs it when the answer stays unclear after curl's retries, so a repository that lacks it fails visibly rather than passing a skipped check.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `languages` | `string` | No | `'["actions"]'` | Non-empty JSON array of CodeQL languages. |
 
 The caller grants `actions: read`, `contents: read` and `security-events: write`.
 
@@ -59,16 +51,9 @@ jobs:
       languages: '["actions", "javascript-typescript"]'
 ```
 
-## PHP lint — `reusable-php-lint.yml`
+## PHP lint — [`reusable-php-lint.yml`](../.github/workflows/reusable-php-lint.yml)
 
 Runs `composer validate --strict` as its own job, then each named Composer script as a parallel matrix job. `composer validate --strict` fails on a lock out of date with `composer.json` and on any warning, which a dependency install only prints.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `scripts` | `string` | Yes | — | Non-empty JSON array of Composer scripts; each runs as its own job. |
-| `php-version` | `string` | No | `'8.5'` | PHP version to run against. |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `composer-options` | `string` | No | `'--prefer-dist --ignore-platform-req=php+'` | Options for the dependency install. |
 
 The caller grants `contents: read`. [The scripts contract](scripts-contract.md#conventional-script-lists) lists the conventional script names.
 
@@ -82,16 +67,9 @@ jobs:
       scripts: '["lint:php:phpcs", "lint:php:phpcs:tests", "lint:php:phpstan"]'
 ```
 
-## PHP syntax check — `reusable-php-syntax-check.yml`
+## PHP syntax check — [`reusable-php-syntax-check.yml`](../.github/workflows/reusable-php-syntax-check.yml)
 
 Runs `php -l` over the PHP files under `paths`, once per PHP version, without installing dependencies. Directories are searched for `*.php` files, skipping any `vendor/` and `node_modules/` inside them, and a path list that matches no PHP file fails the check instead of passing it empty.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `php-versions` | `string` | No | `'["8.5", "8.6"]'` | Non-empty JSON array of PHP versions; the default adds the next PHP's nightly build. |
-| `paths` | `string` | No | `'["."]'` | Non-empty JSON array of files and directories to check, relative to `project-path`. |
-| `artifact` | `string` | No | `''` | Name of an artifact uploaded earlier in the calling workflow to check instead of the repository; `project-path` and `paths` are then relative to its contents. |
 
 `paths` narrows the check to the files that must parse on an older PHP, such as files loaded before a PHP version gate: `php-versions: '["7.4"]'` with `paths: '["uninstall.php", "vendor-prefixed/your-vendor/your-bootstrap"]'`. A built tree, such as a scoped `vendor-prefixed/` that the repository ignores, is checked through `artifact`, which the calling workflow uploads first. This workflow takes an array of PHP versions because matrixing across versions is the point of a syntax check; the other workflows run one PHP version per call, so a caller wraps them in its own matrix.
 
@@ -107,23 +85,9 @@ jobs:
       php-versions: '["8.5", "8.6"]'
 ```
 
-## PHPUnit — `reusable-phpunit.yml`
+## PHPUnit — [`reusable-phpunit.yml`](../.github/workflows/reusable-phpunit.yml)
 
 Installs Composer dependencies, optionally starts the project's wp-env, runs a Composer test script, and stops the environment under `always()`.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `php-version` | `string` | No | `'8.5'` | PHP for Composer, for any suite outside wp-env, and for the site when `wp-env-php-version` is empty and the wp-env config pins no `phpVersion`. |
-| `wp-env-php-version` | `string` | No | `''` | PHP for the site in wp-env, such as `'8.6'`, over any `phpVersion` the config pins. Empty defers to that pin, or to `php-version` without one. |
-| `wp-version` | `string` | No | `''` | WordPress release tag, such as `'6.9.4'`. Empty defers to the wp-env config's `core`, or wp-env's latest stable release. |
-| `wp-env-core` | `string` | No | `''` | Full `WP_ENV_CORE` value, such as a repository ref or a zip URL. Overrides `wp-version`. |
-| `composer-script` | `string` | No | `'test'` | Composer script that runs the suite. |
-| `composer-options` | `string` | No | `'--prefer-dist --ignore-platform-req=php+'` | Options for the dependency install. |
-| `wp-env-config-file` | `string` | No | `''` | wp-env config file relative to `project-path`. Empty uses `.wp-env.json`. |
-| `wp-env-xdebug` | `string` | No | `''` | Value for `wp-env start --xdebug=<mode>`, such as `coverage`. Empty starts without Xdebug. |
-| `multisite` | `boolean` | No | `false` | Starts wp-env as a multisite network. |
-| `needs-wp-env` | `boolean` | No | `true` | Whether to install npm dependencies and start and stop wp-env. |
 
 - `needs-wp-env: false` suits a unit-only suite: the workflow skips Node and wp-env entirely. Left at `true`, the project declares `@wordpress/env` in `package.json` and `package-lock.json`.
 - Without `wp-env-php-version`, a wp-env config that pins `phpVersion`, at the top level or for one environment, or whose `.override.json` pins it, keeps its PHP: the site can run on a PHP the tooling cannot, such as a plugin's minimum PHP below PHPUnit's, while Composer and the suite run on `php-version`. Without a pin, `php-version` is exported as `WP_ENV_PHP_VERSION` and sets the site's PHP too.
@@ -143,21 +107,9 @@ jobs:
       wp-env-config-file: .wp-env.tests.json
 ```
 
-## Playwright E2E — `reusable-playwright-e2e.yml`
+## Playwright E2E — [`reusable-playwright-e2e.yml`](../.github/workflows/reusable-playwright-e2e.yml)
 
 Installs Composer and npm dependencies, builds assets, installs Chromium, starts the project's wp-env, runs the Playwright script, and uploads a failure report.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `artifact-slug` | `string` | Yes | — | Label for the uploaded failure-report artifact. |
-| `php-version` | `string` | No | `'8.5'` | PHP for Composer, for any suite outside wp-env, and for the site when the wp-env config pins no `phpVersion`. |
-| `wp-version` | `string` | No | `''` | WordPress release tag, such as `'6.9.4'`. Empty defers to the wp-env config's `core`, or wp-env's latest stable release. |
-| `wp-env-core` | `string` | No | `''` | Full `WP_ENV_CORE` value, such as a repository ref or a zip URL. Overrides `wp-version`. |
-| `composer-options` | `string` | No | `'--prefer-dist --ignore-platform-req=php+'` | Options for the dependency install, which includes development packages so a scoping pipeline runs. |
-| `build-script` | `string` | No | `'build'` | npm script that builds assets before wp-env starts. Empty skips the build. |
-| `wp-env-config-file` | `string` | No | `''` | wp-env config file relative to `project-path`. Empty uses `.wp-env.json`. |
-| `playwright-script` | `string` | No | `'test:e2e'` | npm script that runs the Playwright suite. |
 
 A wp-env config that pins `phpVersion`, or whose `.override.json` pins it, keeps its PHP, as in the PHPUnit workflow. The project declares `@playwright/test`, or the job fails naming it.
 
@@ -173,17 +125,9 @@ jobs:
       artifact-slug: your-plugin-slug
 ```
 
-## Plugin Check — `reusable-plugin-check.yml`
+## Plugin Check — [`reusable-plugin-check.yml`](../.github/workflows/reusable-plugin-check.yml)
 
 Runs WordPress Plugin Check against a built plugin directory in a fresh wp-env, after activating the plugin on `php-version`. The calling workflow uploads that directory as an artifact first, with `include-hidden-files: true`, so the check sees every hidden file the zip ships.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `artifact` | `string` | Yes | — | Name of the artifact holding the built plugin directory. |
-| `plugin-slug` | `string` | Yes | — | Plugin slug: the directory the build is mounted as. |
-| `php-version` | `string` | No | `'8.5'` | PHP of the WordPress the check runs in; it must meet the plugin's `Requires PHP`. |
-| `wp-org` | `boolean` | No | `false` | Runs the full check set, for a build published to wp.org. |
-| `exclude-checks` | `string` | No | `''` | Comma-separated check slugs to skip beside the profile's own. |
 
 The default GitHub profile skips `plugin_updater` and `plugin_readme`, which report two by-design traits of a GitHub-distributed build: its `Update URI` header and its missing `readme.txt`. Plugin Check skips `vendor-prefixed/`, so scoped dependencies are checked at their source. `exclude-checks` skips checks that cannot run on the plugin's code, such as `prefixing` and `direct_file_access`, which parse every PHP file with a parser that fails on PHP 8.4 syntax such as `protected(set)`. The job fails on any error, while warnings only annotate. The action installs the newest Plugin Check release from wp.org, not a pinned one.
 
@@ -199,22 +143,9 @@ jobs:
       plugin-slug: your-plugin-slug
 ```
 
-## Release — `reusable-release.yml`
+## Release — [`reusable-release.yml`](../.github/workflows/reusable-release.yml)
 
 Builds a plugin's release zip, tests it, checks that the released commit's required workflows passed, and publishes it as a GitHub release, with an opt-in deploy to wp.org.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `plugin-slug` | `string` | Yes | — | Plugin slug: the directory the zip unpacks to, the name of the archive and the POT, and the required Text Domain. |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `php-version` | `string` | No | `'8.5'` | PHP for the build, Plugin Check and the artifact test; it must meet `Requires PHP`. |
-| `wp-env-config-file` | `string` | No | `''` | wp-env config file the artifact test starts. Empty uses `.wp-env.json`. |
-| `plugin-check` | `boolean` | No | `true` | Whether to run Plugin Check against the built zip. |
-| `exclude-checks` | `string` | No | `''` | Comma-separated check slugs to skip beside the profile's own. |
-| `generate-pot` | `boolean` | No | `true` | Whether to regenerate `languages/<plugin-slug>.pot` before archiving; turn it off only for a plugin with no translatable strings. |
-| `wp-org` | `boolean` | No | `false` | Also publish to wp.org. |
-| `required-workflows` | `string` | No | `'[".github/workflows/quality.yml", ".github/workflows/tests.yml"]'` | JSON array of workflow files that must have a successful push run on the released commit. |
-| `publish` | `boolean` | No | `true` | Whether to publish; `true` requires a version tag. |
 
 The workflow runs five jobs:
 
@@ -282,14 +213,9 @@ jobs:
       publish: ${{ github.ref_type == 'tag' }}
 ```
 
-## Scripts and styles lint — `reusable-scripts-styles-lint.yml`
+## Scripts and styles lint — [`reusable-scripts-styles-lint.yml`](../.github/workflows/reusable-scripts-styles-lint.yml)
 
 Runs each named npm script as a parallel matrix job, after `npm ci` on the Node version `package.json` declares.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `scripts` | `string` | Yes | — | Non-empty JSON array of npm scripts; each runs as its own job. |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
 
 The caller grants `contents: read`.
 
@@ -303,18 +229,9 @@ jobs:
       scripts: '["lint:scripts", "lint:styles"]'
 ```
 
-## Supply-chain audit — `reusable-supply-chain-audit.yml`
+## Supply-chain audit — [`reusable-supply-chain-audit.yml`](../.github/workflows/reusable-supply-chain-audit.yml)
 
 Audits the committed `composer.lock` and `package-lock.json` in two parallel jobs without installing anything, so the audit never runs the code it vets.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `project-path` | `string` | No | `'.'` | Path to the project, relative to the repository root. |
-| `composer-audit` | `boolean` | No | `true` | Whether to run `composer audit --locked`. |
-| `npm-audit` | `boolean` | No | `true` | Whether to run `npm audit --package-lock-only`. |
-| `composer-audit-flags` | `string` | No | `'--abandoned=report'` | Extra `composer audit` flags; the default fails on advisories and reports abandoned packages. |
-| `npm-audit-flags` | `string` | No | `'--omit=dev --audit-level=high'` | Extra `npm audit` flags; the default audits production dependencies and fails on high and critical advisories. |
-| `fail-on-findings` | `boolean` | No | `true` | Whether findings fail the job. |
 
 At least one of `composer-audit` and `npm-audit` stays on. The Composer audit covers the full graph, development dependencies included, unless its flags say `--no-dev`; the npm audit covers production dependencies unless its flags drop `--omit=dev`. A package still in the cooldown period of Composer's `policy.cooldown`, when that policy fails the audit, counts as a finding. `fail-on-findings: false` turns advisories, abandoned packages and cooldown findings into warnings, but any package on a Composer filter list, such as the malware list, still fails the audit, and the error names the package and its lists.
 
@@ -328,13 +245,9 @@ jobs:
     uses: ahegyes/wordpress-configs/.github/workflows/reusable-supply-chain-audit.yml@<sha>
 ```
 
-## Workflow checks — `reusable-workflow-checks.yml`
+## Workflow checks — [`reusable-workflow-checks.yml`](../.github/workflows/reusable-workflow-checks.yml)
 
 Runs a pinned actionlint over the workflow files in `.github/workflows/` and zizmor over the repository, whose every workflow, at any depth, it audits. With GitHub Advanced Security, zizmor uploads SARIF to the Security tab and a finding-count gate fails the job; without it, zizmor runs in native mode and fails the job itself. Both modes fail on any finding.
-
-| Input | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `extra-workflows` | `string` | No | `'[]'` | JSON array of glob patterns naming workflow files outside `.github/workflows/` that actionlint lints beside it, such as `'["plugins/*/.github/workflows/*.yml"]'`. A pattern holds no comma. |
 
 The caller grants `actions: read`, `contents: read` and `security-events: write`.
 

@@ -243,7 +243,7 @@ The factory reads the specs from `tests/EndToEnd/` and writes artifacts under `t
 | `reusable-supply-chain-audit.yml` | `composer audit` and `npm audit` of the committed lockfiles |
 | `reusable-workflow-checks.yml` | actionlint and zizmor over the workflows |
 
-[The workflow reference](docs/workflows.md) gives every input, the permissions a caller grants, and an example call. [The scripts contract](docs/scripts-contract.md) names the scripts and files the workflows expect.
+[The workflow reference](docs/workflows.md) says what each workflow runs and which permissions a caller grants, with an example call; each workflow's `on.workflow_call.inputs` block documents its inputs. [The scripts contract](docs/scripts-contract.md) names the scripts and files the workflows expect.
 
 ## Distribution and editor files
 

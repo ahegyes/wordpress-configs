@@ -5,11 +5,11 @@ on:
   workflow_call:
     inputs:
       plugin-slug:
-        description: 'Plugin slug: the directory the zip unpacks to, the name of the archive and the POT, and the required Text Domain.'
+        description: 'Plugin slug of lowercase letters, digits and hyphens: the directory the zip unpacks to, the name of the archive and the POT, and the required Text Domain.'
         type: string
         required: true
       project-path:
-        description: 'Path to the project, relative to the repository root. Composer and npm install here, so composer.json, requiring ahegyes/wordpress-configs under require-dev, package.json and package-lock.json are required, the npm manifest declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
+        description: 'Path to the project, relative to the repository root, of letters, digits, dots, underscores, hyphens and slashes without a .. segment. Composer and npm install here, so composer.json, requiring ahegyes/wordpress-configs under require-dev, package.json and package-lock.json are required, the npm manifest declaring a Node version and @wordpress/env, whose locked version runs the built-artifact test.'
         type: string
         required: false
         default: '.'
@@ -44,7 +44,7 @@ on:
         required: false
         default: false
       required-workflows:
-        description: 'JSON array of workflow files, relative to the repository root, that must have a successful push run on the released commit.'
+        description: 'Non-empty JSON array of workflow files, relative to the repository root, that must have a successful push run on the released commit.'
         type: string
         required: false
         default: '[".github/workflows/quality.yml", ".github/workflows/tests.yml"]'

@@ -28,7 +28,7 @@ on:
         required: false
         default: ''
       composer-options:
-        description: 'Composer install options passed to the dependency-install step.'
+        description: 'Composer install options passed to the dependency-install step. The default installs development packages too, so a scoping pipeline runs.'
         type: string
         required: false
         default: '--prefer-dist --ignore-platform-req=php+'

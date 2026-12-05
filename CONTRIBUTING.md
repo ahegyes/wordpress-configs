@@ -24,7 +24,7 @@ zizmor --config .github/zizmor.yml .github/
 
 Shipped `workflow_call` input names, types and semantics are frozen. An input may be added only when it is optional and its default keeps the current behavior. Renaming, removing or re-typing an input, or changing a default in a way callers can see, is a coordinated migration: land the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
 
-Give every input a `description:` in the workflow and a row in [docs/workflows.md](docs/workflows.md). [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
+Give every input a `description:` that states what it does and the values it accepts; it is the input's only documentation. [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
 
 Dependabot cannot see the actionlint `version` and the `ZIZMOR_VERSION` that `reusable-workflow-checks.yml` pins, so bump them by hand to the newest release each pinned action supports.
 
