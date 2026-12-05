@@ -53,9 +53,6 @@ final class BlockJsonCheckWorkflowTest extends TestCase {
 		self::assertFileDoesNotExist( $this->work_dir . '/ajv-calls' );
 	}
 
-	/**
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function validate( int $ajv_status = 0 ): array {
 		$this->write_executable( 'bin/ajv', "#!/usr/bin/env bash\nwhile [ \$# -gt 0 ]; do\n\tcase \"\$1\" in\n\t\t-d) echo \"\$2\" >> \"\$HOME/ajv-calls\"; shift 2 ;;\n\t\t*) shift ;;\n\tesac\ndone\nexit $ajv_status\n" );
 		$this->write_executable( 'bin/npx', "#!/usr/bin/env bash\necho \"npx \$*\" >> \"\$HOME/npx-calls\"\nexit 1\n" );

@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class PhpunitWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, array{array<string, string>, string, array<string, string>}>
-	 */
 	public static function provide_configs(): array {
 		return array(
 			'no-config'                        => array( array(), '', array( 'WP_ENV_PHP_VERSION' => '8.5' ) ),
@@ -53,10 +50,6 @@ final class PhpunitWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string> $files
-	 * @param array<string, string> $exported
-	 */
 	#[DataProvider( 'provide_configs' )]
 	public function test_the_site_runs_on_php_version_only_where_the_wp_env_config_pins_no_php( array $files, string $config_file, array $exported ): void {
 		$this->write_project( $files );
@@ -75,9 +68,6 @@ final class PhpunitWorkflowTest extends TestCase {
 		self::assertSame( $exported, $result['env'] );
 	}
 
-	/**
-	 * @return array<string, array{string, array<string, string>}>
-	 */
 	public static function provide_site_php_versions(): array {
 		return array(
 			'set'   => array( '8.6', array( 'WP_ENV_PHP_VERSION' => '8.6' ) ),
@@ -85,9 +75,6 @@ final class PhpunitWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string> $exported
-	 */
 	#[DataProvider( 'provide_site_php_versions' )]
 	public function test_wp_env_php_version_is_exported_as_the_site_s_php_unless_empty( string $site_php_version, array $exported ): void {
 		$result = $this->run_step( 'reusable-phpunit.yml', 'phpunit', "Override the site's PHP", array( 'SITE_PHP_VERSION' => $site_php_version ) );
@@ -210,9 +197,6 @@ final class PhpunitWorkflowTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @param array<string, string> $copies
-	 */
 	#[DataProvider( 'provide_copied_steps' )]
 	public function test_each_copy_of_a_step_runs_this_workflow_s_script( string $name, array $copies ): void {
 		$script = self::step( self::job( 'reusable-phpunit.yml', 'phpunit' ), $name )['run'] ?? null;

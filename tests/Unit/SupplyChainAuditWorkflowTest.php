@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class SupplyChainAuditWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, array{string}>
-	 */
 	public static function provide_fail_on_findings(): array {
 		return array(
 			'advisory-mode' => array( 'false' ),
@@ -56,9 +53,6 @@ final class SupplyChainAuditWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array<string, array{string, int, string, int, string}>
-	 */
 	public static function provide_npm_reports(): array {
 		$findings = '{"metadata": {"vulnerabilities": {"info": 0, "low": 1, "moderate": 0, "high": 0, "critical": 0, "total": 1}}}';
 
@@ -92,9 +86,6 @@ final class SupplyChainAuditWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function audit( ?string $fixture, string $fail_on_findings ): array {
 		$report = \is_null( $fixture ) ? '/dev/null' : __DIR__ . '/../Fixtures/composer-audit/' . $fixture;
 		$this->write_executable( 'bin/composer', "#!/usr/bin/env bash\ncat " . \escapeshellarg( $report ) . "\nexit 1\n" );

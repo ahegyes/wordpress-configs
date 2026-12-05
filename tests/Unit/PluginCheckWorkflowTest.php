@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class PluginCheckWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, list<string>>
-	 */
 	public static function provide_exclusions(): array {
 		return array(
 			'github-profile'                => array( 'false', '', 'plugin_updater,plugin_readme' ),
@@ -29,9 +26,6 @@ final class PluginCheckWorkflowTest extends TestCase {
 		self::assertSame( $expected, $result['outputs']['checks'] ?? null );
 	}
 
-	/**
-	 * @return array<string, list<string>>
-	 */
 	public static function provide_malformed_exclusions(): array {
 		return array(
 			'space-after-comma' => array( 'prefixing, direct_file_access' ),
@@ -56,9 +50,6 @@ final class PluginCheckWorkflowTest extends TestCase {
 		self::assertSame( self::step( self::job( 'reusable-plugin-check.yml', 'plugin-check' ), $name )['run'] ?? null, self::step( self::job( 'reusable-release.yml', 'build' ), $name )['run'] ?? null );
 	}
 
-	/**
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function resolve( string $wp_org, string $exclude_checks ): array {
 		return $this->run_step(
 			'reusable-plugin-check.yml',

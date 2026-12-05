@@ -22,9 +22,6 @@ trait RunsWorkflowStepsTrait {
 		new Filesystem()->remove( $this->work_dir );
 	}
 
-	/**
-	 * @param array<string, string> $files
-	 */
 	protected function write_project( array $files ): void {
 		foreach ( $files as $path => $contents ) {
 			$file = $this->work_dir . '/project/' . $path;
@@ -49,16 +46,10 @@ trait RunsWorkflowStepsTrait {
 		$this->write_executable( 'bin/curl', "#!/usr/bin/env bash\necho \"\$*\" >> \"\$HOME/curl-calls\"\nwhile [ \$# -gt 0 ]; do\n\tcase \"\$1\" in\n\t\t-o) printf '%s' " . \escapeshellarg( $body ) . " > \"\$2\"; shift 2 ;;\n\t\t*) shift ;;\n\tesac\ndone\nprintf '%s' " . \escapeshellarg( $http_code ) . "\n" );
 	}
 
-	/**
-	 * @return list<string>
-	 */
 	protected function curl_calls(): array {
 		return \file( $this->work_dir . '/curl-calls', \FILE_IGNORE_NEW_LINES ) ?: array();
 	}
 
-	/**
-	 * @return array<mixed>
-	 */
 	protected static function job( string $workflow, string $job ): array {
 		$definition = Yaml::parseFile( __DIR__ . '/../../.github/workflows/' . $workflow );
 		self::assertIsArray( $definition );
@@ -69,11 +60,6 @@ trait RunsWorkflowStepsTrait {
 		return $job_definition;
 	}
 
-	/**
-	 * @param array<mixed> $job
-	 *
-	 * @return array<mixed>
-	 */
 	protected static function step( array $job, string $name ): array {
 		self::assertIsArray( $job['steps'] ?? null );
 		foreach ( $job['steps'] as $step ) {
@@ -85,11 +71,6 @@ trait RunsWorkflowStepsTrait {
 		self::fail( "No step named '$name'." );
 	}
 
-	/**
-	 * @param array<string, string> $env
-	 *
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function run_step( string $workflow, string $job, string $name, array $env ): array {
 		$step   = self::step( self::job( $workflow, $job ), $name );
 		$script = $step['run'] ?? null;

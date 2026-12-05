@@ -9,9 +9,6 @@ use PHPUnit\Framework\TestCase;
 final class WorkflowChecksWorkflowTest extends TestCase {
 	use RunsWorkflowStepsTrait;
 
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_extra_workflows(): array {
 		return array(
 			'none'      => array( '[]', '' ),
@@ -28,9 +25,6 @@ final class WorkflowChecksWorkflowTest extends TestCase {
 		self::assertSame( array( 'files' => $files ), $result['outputs'] );
 	}
 
-	/**
-	 * @return array<string, array{string}>
-	 */
 	public static function provide_malformed_extra_workflows(): array {
 		return array(
 			'not-json'        => array( 'plugins/*/.github/workflows/*.yml' ),
@@ -121,9 +115,6 @@ final class WorkflowChecksWorkflowTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
-	 */
 	protected function resolve( string $extra_workflows ): array {
 		return $this->run_step( 'reusable-workflow-checks.yml', 'actionlint', 'Resolve the actionlint files', array( 'EXTRA_WORKFLOWS' => $extra_workflows ) );
 	}

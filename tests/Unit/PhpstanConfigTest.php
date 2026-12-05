@@ -50,9 +50,6 @@ final class PhpstanConfigTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @return list<string>
-	 */
 	protected function analyse( string $path ): array {
 		$command = \sprintf(
 			'cd %s && %s vendor/bin/phpstan analyse -c php/quality-assurance/phpstan.dist.neon -v --error-format=raw --no-progress --memory-limit=1G %s 2>&1',

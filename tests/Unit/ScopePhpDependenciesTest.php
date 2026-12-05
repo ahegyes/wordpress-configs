@@ -28,9 +28,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 
 	protected const string SECTION = '/acme/commerce/src/SettingsSection.php';
 
-	/**
-	 * @var list<string>
-	 */
 	protected static array $projects = array();
 
 	protected static ?string $scoped_project = null;
@@ -61,9 +58,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertDirectoryDoesNotExist( self::scoped_project() . '/vendor-prefixed/acme/commerce/tests' );
 	}
 
-	/**
-	 * @param list<string> $names
-	 */
 	#[DataProvider( 'provide_single_vendor_closures' )]
 	public function test_a_single_vendor_closure_still_nests_under_its_vendor_directory( array $names ): void {
 		$project = self::make_project( $names );
@@ -75,9 +69,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertSame( $names, self::package_dirs( $project . '/vendor-prefixed' ) );
 	}
 
-	/**
-	 * @return array<string, array{list<string>}>
-	 */
 	public static function provide_single_vendor_closures(): array {
 		return array(
 			'one-package' => array( array( 'acme/loader' ) ),
@@ -214,9 +205,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertStringContainsString( "!\\function_exists('$prefixed_copy')", self::read( $project . '/vendor-prefixed' . self::SECTION ) );
 	}
 
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_functions_the_run_leaves_global(): array {
 		return array(
 			'wordpress-function'        => array( 'get_plugin_data', 'Acme\Scoped\get_plugin_data' ),
@@ -241,9 +229,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertStringContainsString( "!\\function_exists('Acme\\Scoped\\$function')", self::read( $project . '/vendor-prefixed' . self::SECTION ) );
 	}
 
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_exclusions_a_project_adds(): array {
 		return array(
 			'name'           => array( 'acme_host_setting', 'acme_host_setting' ),
@@ -266,9 +251,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		ScopePhpDependencies::scope( $project );
 	}
 
-	/**
-	 * @param array<string, mixed> $extra
-	 */
 	#[DataProvider( 'provide_incomplete_text_domains' )]
 	public function test_scope_run_fails_without_a_text_domain_when_a_package_declares_one( array $extra ): void {
 		$project = self::make_project( array( 'acme/commerce' ), $extra );
@@ -284,9 +266,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertFileExists( $project . '/vendor-prefixed/scoper-autoload.php' );
 	}
 
-	/**
-	 * @return array<string, array{array<string, mixed>}>
-	 */
 	public static function provide_incomplete_text_domains(): array {
 		return array(
 			'missing' => array( array( 'text-domain' => null ) ),
@@ -346,9 +325,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		ScopePhpDependencies::scope( $project );
 	}
 
-	/**
-	 * @return array<string, array{string, string, string, string}>
-	 */
 	public static function provide_missing_stubs(): array {
 		return array(
 			'package-declared-package' => array( '/vendor/acme/commerce/composer.json', '"php-stubs/woocommerce-stubs",', '"acme/absent-stubs",', 'acme/absent-stubs' ),
@@ -373,9 +349,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertStringContainsString( "'Acme\\\\Scoped\\\\Acme\\\\Commerce\\\\SettingsSection'", self::read( $project . '/vendor-prefixed/scoper-autoload.php' ) );
 	}
 
-	/**
-	 * @return array<string, array{string, string, string}>
-	 */
 	public static function provide_undeclared_prefixed_names(): array {
 		$return = "\t\treturn \\__(";
 
@@ -493,9 +466,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		self::assertStringContainsString( $reference, self::read( $project . '/vendor-prefixed' . self::SECTION ) );
 	}
 
-	/**
-	 * @return array<string, array{string, string}>
-	 */
 	public static function provide_symbols_stubs_declare_through_calls(): array {
 		return array(
 			'constant-of-an-uppercase-define' => array( "DEFINE( 'Host\\\\Plugin\\\\FLAG', 1 );", '$flag = \\Host\\Plugin\\FLAG' ),
@@ -617,10 +587,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		ScopePhpDependencies::scope( self::FIXTURE_DIR . '/absent' );
 	}
 
-	/**
-	 * @param list<string> $names
-	 * @param list<string> $installed
-	 */
 	#[DataProvider( 'provide_missing_packages' )]
 	public function test_scope_run_fails_when_a_package_to_scope_is_missing( array $names, array $installed, string $message ): void {
 		$project = self::make_project( $names, array(), $installed );
@@ -631,9 +597,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		ScopePhpDependencies::scope( $project );
 	}
 
-	/**
-	 * @return array<string, array{list<string>, list<string>, string}>
-	 */
 	public static function provide_missing_packages(): array {
 		$without_psr_log = \array_values( \array_diff( \array_merge( self::FIXTURE_PACKAGES, self::THIRD_PARTY_PACKAGES ), array( 'psr/log' ) ) );
 
@@ -724,11 +687,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		return self::$scoped_project;
 	}
 
-	/**
-	 * @param list<string>         $names
-	 * @param array<string, mixed> $extra
-	 * @param list<string>|null    $installed
-	 */
 	protected static function make_project( array $names = array( 'acme/commerce', 'acme/legacy' ), array $extra = array(), ?array $installed = null, string $vendor = 'vendor' ): string {
 		$project          = ( \realpath( \sys_get_temp_dir() ) ?: \sys_get_temp_dir() ) . '/wp-configs scoping ' . \uniqid();
 		self::$projects[] = $project;
@@ -777,9 +735,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		return $project;
 	}
 
-	/**
-	 * @return list<string>
-	 */
 	protected static function package_dirs( string $output_dir ): array {
 		$package_dirs = \glob( $output_dir . '/*/*', \GLOB_ONLYDIR );
 		self::assertIsArray( $package_dirs );
@@ -787,9 +742,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		return \array_map( static fn ( string $dir ): string => \substr( $dir, \strlen( $output_dir ) + 1 ), $package_dirs );
 	}
 
-	/**
-	 * @return list<string>
-	 */
 	protected static function entries( string $dir ): array {
 		$entries = \scandir( $dir );
 		self::assertIsArray( $entries );
@@ -797,9 +749,6 @@ final class ScopePhpDependenciesTest extends TestCase {
 		return \array_values( \array_diff( $entries, array( '.', '..' ) ) );
 	}
 
-	/**
-	 * @return array<array-key, mixed>
-	 */
 	protected static function decode( string $file ): array {
 		$decoded = \json_decode( self::read( $file ), true, flags: \JSON_THROW_ON_ERROR );
 		self::assertIsArray( $decoded );
