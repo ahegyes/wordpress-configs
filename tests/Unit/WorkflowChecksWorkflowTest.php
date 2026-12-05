@@ -50,6 +50,77 @@ final class WorkflowChecksWorkflowTest extends TestCase {
 		self::assertSame( array(), $result['outputs'] );
 	}
 
+	public static function provide_probe_answers(): array {
+		return array(
+			'advanced-security-on'     => array( '200', '[]', 'true', '' ),
+			'no-analysis-yet'          => array( '404', '{"message": "no analysis found"}', 'true', '' ),
+			'advanced-security-off'    => array( '403', '{"message": "Advanced Security must be enabled for this repository to use code scanning."}', 'false', '::notice::' ),
+			'code-security-off'        => array( '403', '{"message": "Code Security must be enabled for this repository to use code scanning."}', 'false', '::notice::' ),
+			'another-forbidden-answer' => array( '403', '{"message": "Resource not accessible by integration"}', 'false', '::warning::' ),
+			'not-found'                => array( '404', '{"message": "Not Found"}', 'false', '::warning::' ),
+			'server-error'             => array( '500', '{}', 'false', '::warning::' ),
+		);
+	}
+
+	#[DataProvider( 'provide_probe_answers' )]
+	public function test_the_sarif_upload_is_skipped_where_advanced_security_is_off_or_unclear( string $code, string $body, string $available, string $annotation ): void {
+		$this->stub_curl( $code, $body );
+		\mkdir( $this->work_dir . '/runner-temp' );
+
+		$result = $this->run_step(
+			'reusable-workflow-checks.yml',
+			'detect-ghas',
+			'Detect GitHub Advanced Security availability',
+			array(
+				'GH_TOKEN'       => 'token',
+				'REPO'           => 'acme/acme-plugin',
+				'RUNNER_TEMP'    => $this->work_dir . '/runner-temp',
+				'GITHUB_API_URL' => 'https://api.example.test',
+			)
+		);
+
+		self::assertSame( 0, $result['status'], $result['output'] );
+		self::assertSame( array( 'ghas-available' => $available ), $result['outputs'] );
+		if ( '' === $annotation ) {
+			self::assertStringNotContainsString( '::', $result['output'] );
+		} else {
+			self::assertStringContainsString( $annotation, $result['output'] );
+		}
+
+		$calls = $this->curl_calls();
+		self::assertCount( 1, $calls );
+		self::assertStringContainsString( '--retry ', $calls[0] );
+		self::assertStringContainsString( 'https://api.example.test/repos/acme/acme-plugin/code-scanning/alerts?per_page=1', $calls[0] );
+	}
+
+	public static function provide_sarif_reports(): array {
+		return array(
+			'clean'               => array( '{"runs": [{"results": []}]}', 0 ),
+			'one-finding'         => array( '{"runs": [{"results": [{"ruleId": "template-injection"}]}]}', 1 ),
+			'run-without-results' => array( '{"runs": [{}]}', 1 ),
+			'results-not-a-list'  => array( '{"runs": [{"results": {}}]}', 1 ),
+			'runs-not-an-array'   => array( '{"runs": {}}', 1 ),
+			'two-documents'       => array( '{"runs": []}{"runs": []}', 1 ),
+			'empty-file'          => array( '', 1 ),
+			'missing-file'        => array( null, 1 ),
+		);
+	}
+
+	#[DataProvider( 'provide_sarif_reports' )]
+	public function test_only_a_readable_report_without_results_passes_the_zizmor_gate( ?string $sarif, int $status ): void {
+		$path = $this->work_dir . '/zizmor.sarif';
+		if ( null !== $sarif ) {
+			\file_put_contents( $path, $sarif );
+		}
+
+		$result = $this->run_step( 'reusable-workflow-checks.yml', 'zizmor', 'Fail on zizmor findings', array( 'SARIF' => $path ) );
+
+		self::assertSame( $status, $result['status'], $result['output'] );
+		if ( 1 === $status ) {
+			self::assertMatchesRegularExpression( '/^::error::/m', $result['output'] );
+		}
+	}
+
 	/**
 	 * @return array{status: int, output: string, outputs: array<string, string>, env: array<string, string>}
 	 */

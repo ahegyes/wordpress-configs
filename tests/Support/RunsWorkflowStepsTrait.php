@@ -45,6 +45,17 @@ trait RunsWorkflowStepsTrait {
 		\chmod( $this->work_dir . '/' . $path, 0755 );
 	}
 
+	protected function stub_curl( string $http_code, string $body ): void {
+		$this->write_executable( 'bin/curl', "#!/usr/bin/env bash\necho \"\$*\" >> \"\$HOME/curl-calls\"\nwhile [ \$# -gt 0 ]; do\n\tcase \"\$1\" in\n\t\t-o) printf '%s' " . \escapeshellarg( $body ) . " > \"\$2\"; shift 2 ;;\n\t\t*) shift ;;\n\tesac\ndone\nprintf '%s' " . \escapeshellarg( $http_code ) . "\n" );
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	protected function curl_calls(): array {
+		return \file( $this->work_dir . '/curl-calls', \FILE_IGNORE_NEW_LINES ) ?: array();
+	}
+
 	/**
 	 * @param array<string, string> $env
 	 *
