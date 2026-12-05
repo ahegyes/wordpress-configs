@@ -13,7 +13,6 @@ The tests prove that the shared configs, the scoping pipeline and the reusable w
   - `PhpunitWorkflowTest` also checks that the end-to-end workflow resolves the site's PHP with the PHPUnit workflow's own step, and that the PHPUnit workflow runs "Override the site's PHP" between that step and "Start wp-env". `BlockJsonCheckWorkflowTest` also checks that `node/block-json/`'s lock holds the ajv-cli the check runs.
   - `ReleaseToolsTest` checks that `php/release/`'s lock is current with its manifest and holds every WP-CLI command the release runs, and nothing for development.
 - **CI smokes** (`.github/workflows/quality.yml`). Checks that run a shared config as a consumer would:
-  - the PHPCS production profile explains itself with `phpcs -e` and scans `Fixtures/plugin-stub/`;
   - `npm run lint:config` loads each Node baseline against the installed toolchain through `Fixtures/node-config/smoke.mjs`;
   - the syntax lane for files that must parse on an older PHP, and Plugin Check, run on `Fixtures/build-fixture/`;
   - the block.json check runs on `Fixtures/block-json/`;
@@ -38,7 +37,7 @@ This repository's own CI runs the PHP lint, PHP syntax, PHPUnit, scripts lint, s
 | `build-fixture/` | The older-PHP syntax lane and Plugin Check: a GitHub-distributed build with a scoped package under `vendor-prefixed/`. |
 | `node-config/` | `npm run lint:config`: the smoke harness and its probe inputs. |
 | `phpstan/` | `PhpstanConfigTest`: a level 10 probe, a project with nested vendor directories and a `@global` probe. |
-| `plugin-stub/` | The PHPCS smoke: a minimal, standards-compliant plugin. |
+| `plugin-stub/` | `PhpcsProfilesTest`: a minimal plugin that the production profile passes. |
 | `scoping-project/` | `ScopePhpDependenciesTest`: a project with path-repository packages, stubs and a `scoper.inc.php`. |
 
 Inline test data is preferred for small, scenario-specific inputs; a fixture directory holds data that is multi-line, real tool output, or shared by several tests.

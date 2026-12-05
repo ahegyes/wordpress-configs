@@ -80,6 +80,13 @@ final class PhpcsProfilesTest extends TestCase {
 		self::assertArrayNotHasKey( 'Squiz.Commenting.FunctionComment.IncorrectTypeHint', $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' )['generic.php'] ?? array() );
 	}
 
+	public function test_production_profile_passes_a_plugin_that_follows_it(): void {
+		new Filesystem()->mirror( __DIR__ . '/../Fixtures/plugin-stub', $this->scan_dir );
+		\file_put_contents( $this->scan_dir . '/probe.php', "<?php declare( strict_types=1 );\n\n\$a = [];\n" );
+
+		self::assertSame( array( 'probe.php' ), \array_keys( $this->scan( self::RULESET_DIR . '/phpcs.dist.xml' ) ) );
+	}
+
 	public function test_production_profile_skips_docblock_sniffs_in_patterns_directories(): void {
 		foreach ( array( 'patterns', 'src/Patterns' ) as $dir ) {
 			\mkdir( $this->scan_dir . '/' . $dir, 0777, true );

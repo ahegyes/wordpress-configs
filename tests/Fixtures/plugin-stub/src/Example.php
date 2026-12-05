@@ -1,6 +1,6 @@
 <?php declare( strict_types=1 );
 /**
- * Example fixture class for smoke-testing shared configs.
+ * Example fixture class that the production PHPCS profile passes.
  *
  * @package Acme
  */
@@ -8,7 +8,7 @@
 namespace Acme\PluginStub;
 
 /**
- * A standards-compliant class for the PHPCS smoke.
+ * A class that follows the production PHPCS profile.
  */
 class Example {
 	/**
