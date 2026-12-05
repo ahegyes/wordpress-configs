@@ -82,7 +82,7 @@ jobs:
     permissions:
       security-events: write
       contents: read
-      actions: read
+      actions: read # The SARIF upload reads the workflow run on a private or internal repository.
     env:
       # Both branches below resolve this release through the action's own version table, so a repository's findings never differ by the branch it takes.
       ZIZMOR_VERSION: '1.33.1'
