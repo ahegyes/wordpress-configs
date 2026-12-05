@@ -1,6 +1,6 @@
 # Contributing
 
-Consumers install `trunk` directly: Composer projects require `dev-trunk`, and workflow and npm consumers pin a `trunk` commit. Merge nothing to `trunk` that you would not release. A change to a Composer callback or a shared ruleset reaches every Composer consumer at its next update, and a change to a Node baseline or to the package's `prettier` alias of `wp-prettier` reaches npm consumers when they move their pin; state its consumer impact as for a workflow input.
+Releases are signed `vX.Y.Z` tags of `trunk`, with notes GitHub generates from the merged pull requests, so a pull request's title is its release note. Merge nothing to `trunk` that you would not release. [The README's contract](README.md#contract-and-versioning) sets what a release may change: a change to a Composer callback or a shared ruleset reaches every Composer consumer on `^2.0` at its next update after the release, and a change to a Node baseline or to the package's `prettier` alias of `wp-prettier` reaches npm consumers when they move their tag; state its consumer impact as for a workflow input.
 
 ## Before opening a pull request
 
@@ -22,7 +22,7 @@ zizmor --config .github/zizmor.yml .github/
 
 ## Reusable workflows are public API
 
-Shipped `workflow_call` input names, types and semantics are frozen. An input may be added only when it is optional and its default keeps the current behavior. Renaming, removing or re-typing an input, or changing a default in a way callers can see, is a coordinated migration: land the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
+A minor release may add an input only when it is optional and its default keeps the current behavior, and may move a default that follows a new PHP or WordPress release. Renaming, removing or re-typing an input, or changing another default in a way callers can see, ships in the next major as a coordinated migration: release the change and move every consumer's pin in the same window, never by automerge, because a caller passing an input the workflow no longer declares fails at startup without a failed check on the pull request that moved the pin.
 
 Give every input a `description:` that states what it does and the values it accepts; it is the input's only documentation. [SECURITY.md](SECURITY.md#release-workflow) sets how consumers review a pin bump that changes the release workflow.
 

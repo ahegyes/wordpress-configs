@@ -2,12 +2,12 @@
 
 This document describes the reusable workflows in `.github/workflows/reusable-*.yml`: what each one runs and the permissions a caller grants. Each workflow's inputs, with their types, defaults and descriptions, are in its `on.workflow_call.inputs` block, which each heading links to.
 
-A caller references a workflow by its full commit SHA, because zizmor, which Workflow Checks runs, rejects any `uses:` reference that is not pinned to a commit SHA:
+A caller references a workflow by the full commit SHA of a release, with its tag as a comment, because zizmor, which Workflow Checks runs, rejects any `uses:` reference that is not pinned to a commit SHA, and Dependabot moves a pin with that comment to the next release:
 
 ```yaml
 jobs:
   phpunit:
-    uses: ahegyes/wordpress-configs/.github/workflows/reusable-phpunit.yml@<sha>
+    uses: ahegyes/wordpress-configs/.github/workflows/reusable-phpunit.yml@<sha> # v2.0.0
 ```
 
 A reusable workflow cannot elevate above the caller's token, so a caller grants every permission the called jobs declare, or the call fails at startup. Each section names those permissions.

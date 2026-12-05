@@ -1,6 +1,6 @@
 # wordpress-configs
 
-Shared PHPCS, PHPStan and php-scoper configurations, Node tool baselines and reusable GitHub Actions workflows for WordPress projects. It is a standalone library: generic knobs anyone can use, no knowledge of a particular framework or plugin, and no knob without a feasible consumer need. Composer `ahegyes/wordpress-configs`, npm `@ahegyes/wordpress-configs`, PHP namespace `DeepWebSolutions\Config\`, MIT. Consumers install `dev-trunk` and pin reusable workflows and the npm package to commit SHAs; there are no tags or releases.
+Shared PHPCS, PHPStan and php-scoper configurations, Node tool baselines and reusable GitHub Actions workflows for WordPress projects. It is a standalone library: generic knobs anyone can use, no knowledge of a particular framework or plugin, and no knob without a feasible consumer need. Composer `ahegyes/wordpress-configs`, npm `@ahegyes/wordpress-configs`, PHP namespace `DeepWebSolutions\Config\`, MIT. Releases are signed `vX.Y.Z` tags, versioned on the contract README.md's "Contract and versioning" states: consumers require `^2.0` from Composer, pin the npm package to a release tag, and pin the reusable workflows to that release's commit SHA with the tag as a comment.
 
 ## Layout
 
@@ -44,7 +44,7 @@ zizmor --config .github/zizmor.yml .github/
 3. **Composer installs.** Scripts, CI and the reusable workflows install with `--ignore-platform-req=php+`: only the PHP upper bound is ignored, so extension requirements and floors stay checked.
 4. **Tests.** PHPCS, PHPStan, php-scoper and workflow step scripts run on fixtures copied to a temporary directory, never against mocks.
 5. **Workflow-step tests.** A test finds a step by its job and `name` and runs it with `bash -e`, as GitHub Actions does for a step that names no shell; renaming a tested step breaks its test.
-6. **Inputs.** Every reusable-workflow input has a `description:`; shipped input names, types and defaults change only as a coordinated migration (CONTRIBUTING.md).
+6. **Inputs.** Every reusable-workflow input has a `description:`; a shipped input's name, type, required flag and visible default change only as CONTRIBUTING.md's migration describes.
 7. **Self-CI.** This repository's CI calls the reusable workflows through `./`, and `.github/zizmor.yml` turns off zizmor's `self-repository` audit until actionlint accepts `$/`.
 8. **Docs.** Code is the only home of a fact it states: documents give purpose, reasons, contracts, setup outside the repository and limitations, and never restate input lists, defaults, file or class lists, per-test summaries or error messages. Each fact lives in one document: the README is an index, `docs/workflows.md` says what each workflow runs, `docs/scripts-contract.md` holds the script and file contracts, `docs/scoping.md` the scoping contract, and `tests/README.md` the test tiers. A behavior change updates them in the same change.
 9. **Floors.** The README names each floor by the file and key that hold it (`composer.json`'s `require.php`, `package.json`'s `engines`, `phpcs.base.dist.xml`'s `testVersion` and `minimum_wp_version`, `php/quality-assurance/phpstan.dist.neon`'s `WPCompat.requiresAtLeast`), never by its number, so a floor change edits only those files.

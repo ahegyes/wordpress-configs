@@ -19,7 +19,7 @@ Add the VCS repository and require the package as a development dependency:
 		{ "type": "vcs", "url": "https://github.com/ahegyes/wordpress-configs.git" }
 	],
 	"require-dev": {
-		"ahegyes/wordpress-configs": "dev-trunk"
+		"ahegyes/wordpress-configs": "^2.0"
 	}
 }
 ```
@@ -39,12 +39,12 @@ The root `composer.json` also declares `minimum-stability: dev` with `prefer-sta
 }
 ```
 
-The Node baselines resolve through `node_modules`, so a project that uses them also installs the package with npm, as a Git dependency pinned to a commit SHA:
+The Node baselines resolve through `node_modules`, so a project that uses them also installs the package with npm, as a Git dependency pinned to a release tag:
 
 ```json
 {
 	"devDependencies": {
-		"@ahegyes/wordpress-configs": "git+https://github.com/ahegyes/wordpress-configs.git#<commit-sha>"
+		"@ahegyes/wordpress-configs": "git+https://github.com/ahegyes/wordpress-configs.git#v2.0.0"
 	}
 }
 ```
@@ -227,7 +227,7 @@ The factory reads the specs from `tests/EndToEnd/` and writes artifacts under `t
 
 ## Reusable workflows
 
-`.github/workflows/reusable-*.yml` holds reusable workflows a project calls with `workflow_call`, pinned to a commit SHA:
+`.github/workflows/reusable-*.yml` holds reusable workflows a project's job calls with `uses:`, pinned to a release's commit SHA:
 
 | Workflow | Runs |
 | --- | --- |
@@ -250,6 +250,19 @@ The factory reads the specs from `tests/EndToEnd/` and writes artifacts under `t
 `.distignore` is the baseline of `wp dist-archive` exclusions: copy it to the project root and extend it with project-specific source paths. `reusable-release.yml` requires the file. It excludes tests, package-manager manifests, CI and IDE files, the agent, contributing and security documents, development configs such as every `phpcs*.xml*` ruleset, and secret material (`.env*`, root-anchored `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `auth.json`).
 
 `.editorconfig` is WordPress core's with three changes: a tab is four columns wide, as PHPCS and Prettier measure it, every YAML extension indents with two spaces, and `*.txt` files keep LF line endings. Every other file, JSON and NEON included, indents with tabs, and Markdown keeps its trailing whitespace.
+
+## Contract and versioning
+
+Releases follow Semantic Versioning on this contract, which stays stable through 2.x, so a change to it ships as the next major:
+
+- each reusable workflow's path, its input names, types and required flags, and its secrets;
+- the files a project references by path: the PHPCS rulesets, the PHPStan configs and `php/php-scoper/scoper-base.inc.php`;
+- the `ScopePhpDependencies::postAutoloadDump` callback and the `extra` keys it reads;
+- the npm package's `exports`.
+
+A minor release may add new or stricter lint and analysis rules, raise a floor, such as PHPCompatibility's `testVersion`, the minimum WordPress version or Node's `engines`, take a tool's new major, move a default that follows the newest PHP or WordPress release, and add optional inputs. Symbols tagged `@internal` and the test fixtures are not contract.
+
+A new rule or floor can therefore fail a project's lint on the pull request that takes the release, until the project fixes its code or turns the rule off locally. Move the Composer lock, the npm tag and the workflow pins together, as one pull request, so the tools a project runs locally match the workflows it runs in CI.
 
 ## Development
 

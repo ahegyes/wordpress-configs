@@ -2,11 +2,11 @@
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately through [GitHub's security advisory form](https://github.com/ahegyes/wordpress-configs/security/advisories/new), never in a public issue. The first response comes within 7 days. Once a fix lands on `trunk`, the advisory credits the reporter, unless they ask to stay anonymous.
+Report a vulnerability privately through [GitHub's security advisory form](https://github.com/ahegyes/wordpress-configs/security/advisories/new), never in a public issue. The first response comes within 7 days. Once a fix is released, the advisory credits the reporter, unless they ask to stay anonymous.
 
 ## Supported version
 
-Only `trunk` is supported; there are no tags or releases. A fix reaches Composer consumers on `dev-trunk` at their next `composer update`, and consumers that pin the reusable workflows or the npm package by commit SHA when they move the pin.
+Only the newest 2.x release is supported, and a fix ships as its next patch or minor release. It reaches Composer consumers on `^2.0` at their next `composer update`, and consumers that pin the reusable workflows or the npm package when they move the pin to that release.
 
 ## Release workflow
 
