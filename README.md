@@ -183,8 +183,8 @@ The package depends on `prettier` as an alias of `wp-prettier`, so a consumer's 
 | Baseline | Holds |
 | --- | --- |
 | `node/tsconfig.base.json` | TypeScript's strict defaults, tightened for returns and switch cases and set up for code that wp-scripts bundles and `tsc` only type-checks |
-| `node/eslint.config.base.mjs` | `@wordpress/eslint-plugin`'s recommended flat config, with its unit-test and Playwright presets scoped to test globs, and `console.warn` and `console.error` allowed while other console calls warn |
-| `node/stylelint.config.base.js` | `@wordpress/stylelint-config/scss-stylistic`, WordPress's SCSS and formatting rules, with generated trees ignored, `selector-class-pattern` off, and reports on needless, descriptionless and invalid-scope disable comments |
+| `node/eslint.config.base.mjs` | `@wordpress/eslint-plugin`'s recommended flat config, with its unit-test and Playwright presets scoped to test globs, and `console.warn` and `console.error` allowed while other console calls fail |
+| `node/stylelint.config.base.js` | `@wordpress/stylelint-config/scss-stylistic`, WordPress's SCSS and formatting rules, with generated trees ignored, `selector-class-pattern` off, and reports on needless, descriptionless, invalid-scope and unscoped disable comments |
 | `node/playwright.config.base.js` | A factory over the `@wordpress/scripts` Playwright config, taking the project's wp-env `port` |
 
 TypeScript extends the base by path:

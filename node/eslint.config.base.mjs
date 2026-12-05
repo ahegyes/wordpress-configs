@@ -22,14 +22,13 @@ export default [
 	} ) ),
 	{
 		rules: {
-			'no-console': [ 'warn', { allow: [ 'warn', 'error' ] } ],
+			'no-console': [ 'error', { allow: [ 'warn', 'error' ] } ],
 		},
 	},
 	{
 		ignores: [
 			'vendor/**',
 			'vendor-prefixed/**',
-			'node_modules/**',
 			'**/build/**',
 			'**/*.min.js',
 		],
